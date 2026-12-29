@@ -81,43 +81,16 @@
       gap: 16px;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 8px;
-    }
+    .brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; }
     .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
-    .brand-badge {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: var(--chip-bg);
-      color: var(--muted);
-    }
+    .brand-badge { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); }
 
     .nav-group { display: flex; flex-direction: column; gap: 2px; }
-    .nav-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      padding: 6px 10px 4px;
-    }
+    .nav-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 10px 4px; }
     .nav-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 8px 10px;
-      border: 0;
-      background: transparent;
-      border-radius: 8px;
-      cursor: pointer;
-      text-align: left;
-      font-size: 14px;
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
+      cursor: pointer; text-align: left; font-size: 14px;
     }
     .nav-btn:hover { background: var(--panel-2); }
     .nav-btn.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
@@ -126,146 +99,54 @@
     .main { border-right: 1px solid var(--border); background: var(--bg); min-width: 0; }
 
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      backdrop-filter: blur(10px);
+      position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
       background: color-mix(in srgb, var(--panel) 90%, transparent);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      border-bottom: 1px solid var(--border); padding: 12px 16px;
+      display: flex; flex-direction: column; gap: 8px;
     }
-    .topbar-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .topbar-title { font-size: 17px; font-weight: 700; margin: 0; }
     .status-line { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
     .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      cursor: pointer;
-      font-size: 12.5px;
-      font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+      border-radius: 8px; border: 1px solid var(--border); background: var(--panel);
+      cursor: pointer; font-size: 12.5px; font-weight: 500;
     }
     .btn:hover { background: var(--panel-2); }
     .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
     .btn.danger { color: var(--danger); }
 
     .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-    .chip {
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--chip-bg);
-      font-size: 12px;
-      cursor: pointer;
-    }
+    .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--chip-bg); font-size: 12px; cursor: pointer; }
     .chip.active { background: var(--chip-active); color: var(--chip-active-text); border-color: var(--chip-active); font-weight: 600; }
 
     .timeline { display: flex; flex-direction: column; }
-    .post {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 18px;
-      transition: opacity 0.25s ease;
-    }
+    .post { background: var(--panel); border-bottom: 1px solid var(--border); padding: 14px 18px; transition: opacity 0.25s ease; }
     .post.is-read { opacity: var(--read-opacity); }
-    .post-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
+    .post-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
     .source-name { font-weight: 700; color: var(--text); }
-    .topic-tag {
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: var(--chip-bg);
-      font-size: 11px;
-    }
+    .topic-tag { padding: 1px 7px; border-radius: 999px; background: var(--chip-bg); font-size: 11px; }
+    .origin-badge { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 10.5px; font-weight: 700; }
     .post-title { font-size: 15.5px; font-weight: 650; margin: 0 0 6px; display: block; }
     .post-title:hover { text-decoration: underline; }
     .post-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
-    .post-media {
-      margin: 0 0 10px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-    }
-    .post-media img {
-      display: block;
-      width: 100%;
-      max-height: 280px;
-      object-fit: cover;
-    }
+    .post-media { margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
+    .post-media img { display: block; width: 100%; max-height: 280px; object-fit: cover; }
     .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .action-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: transparent;
-      font-size: 12px;
-      cursor: pointer;
-      color: var(--muted);
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+      border-radius: 6px; border: 1px solid var(--border); background: transparent;
+      font-size: 12px; cursor: pointer; color: var(--muted);
     }
     .action-btn:hover { background: var(--panel-2); color: var(--text); }
 
-    .rail {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      overflow-y: auto;
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      box-shadow: var(--shadow);
-    }
+    .rail { padding: 16px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
     .card h3 { margin: 0 0 8px; font-size: 14px; }
-    .search-input, .text-input, .select-input {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      font-size: 13px;
-    }
-    .list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px;
-      flex-wrap: wrap;
-    }
+    .search-input, .text-input, .select-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-size: 13px; }
+    .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
     .list-row:last-child { border-bottom: 0; }
 
     .section-grid { padding: 16px; display: grid; gap: 14px; }
@@ -274,20 +155,9 @@
     .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 
     .toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      background: var(--accent);
-      color: var(--accent-text);
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      z-index: 50;
-      opacity: 0;
-      transform: translateY(8px);
-      transition: all 0.2s ease;
-      pointer-events: none;
+      position: fixed; bottom: 18px; right: 18px; background: var(--accent); color: var(--accent-text);
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      z-index: 50; opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
@@ -388,7 +258,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = "pulse_state_v3";
+    const STORAGE_KEY = "pulse_state_v4";
 
     const DEFAULT_SETTINGS = {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
@@ -442,9 +312,7 @@
     };
 
     const FALLBACK_POSTS = [
-      { id: "fb-1", cluster: "bbc-world", topic: "News", source: "BBC", title: "Live feed fallback active — showing cached headlines", summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.", url: "https://www.bbc.com/news", age: "now", image: "", imageAlt: "" },
-      { id: "fb-2", cluster: "f1-tech", topic: "Formula 1", source: "F1.com", title: "Formula 1 technical & paddock updates", summary: "Open F1.com for the latest official race and regulation reports.", url: "https://www.formula1.com/", age: "now", image: "", imageAlt: "" },
-      { id: "fb-3", cluster: "nasa-ops", topic: "Technology", source: "NASA", title: "NASA mission telemetry & breaking releases", summary: "Open NASA.gov for current flight and science dispatches.", url: "https://www.nasa.gov/", age: "now", image: "", imageAlt: "" }
+      { id: "fb-1", cluster: "bbc-world", topic: "News", source: "BBC", origin: "RSS", title: "Live feed fallback active — showing cached headlines", summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.", url: "https://www.bbc.com/news", age: "now", pubMs: 0, image: "", imageAlt: "" }
     ];
 
     const FALLBACK_TIMEZONES = [
@@ -461,23 +329,17 @@
     }
 
     function extractImageFromItem(item) {
-      const candidates = [
-        item.enclosure?.link,
-        item.thumbnail,
-        item.enclosure?.url
-      ].filter(Boolean);
-
+      const candidates = [item.enclosure?.link, item.thumbnail, item.enclosure?.url].filter(Boolean);
       for (const url of candidates) {
         if (/^https?:\/\//i.test(url)) return url;
       }
-
       const html = item.content || item.description || "";
       const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
       if (match && /^https?:\/\//i.test(match[1])) return match[1];
       return "";
     }
 
-    async function fetchLivePosts() {
+    async function fetchLiveRssPosts() {
       const results = [];
       const entries = Object.entries(FEED_SOURCES);
 
@@ -493,49 +355,65 @@
           for (const item of data.items.slice(0, 8)) {
             const title = (item.title || "").trim();
             if (!title) continue;
-            const cluster = title
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, " ")
-              .trim()
-              .split(" ")
-              .slice(0, 4)
-              .join("-");
-            const summary = (item.description || "")
-              .replace(/<[^>]+>/g, " ")
-              .replace(/\s+/g, " ")
-              .trim()
-              .slice(0, 200);
+            const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+            const summary = (item.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
-
             results.push({
               id: item.guid || item.link || `${source}-${title}`,
               cluster,
               topic,
               source,
+              origin: "RSS",
               title,
               summary,
               url: item.link || "#",
-              age: Number.isFinite(pubMs)
-                ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                : "",
+              age: Number.isFinite(pubMs) ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
               pubMs: Number.isFinite(pubMs) ? pubMs : 0,
               image: extractImageFromItem(item),
               imageAlt: title
             });
           }
-        } catch {
-          // Ignore per-feed CORS/rate-limit errors so other feeds still load
-        }
+        } catch {}
       }));
-
-      results.sort((a, b) => (b.pubMs || 0) - (a.pubMs || 0));
       return results;
+    }
+
+    async function fetchXPosts() {
+      try {
+        const res = await fetch("./x-posts.json", { cache: "no-store" });
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!Array.isArray(data)) return [];
+        return data
+          .filter(item => item && item.title)
+          .map((item, idx) => {
+            const source = item.source || "X";
+            const topic = item.topic || Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
+            const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+            return {
+              id: item.id || item.url || `x-${source}-${idx}`,
+              cluster: (item.cluster || item.title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-"),
+              topic,
+              source,
+              origin: "X",
+              title: String(item.title).trim(),
+              summary: String(item.summary || "").trim().slice(0, 200),
+              url: item.url || "https://x.com/",
+              age: Number.isFinite(pubMs) ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
+              pubMs: Number.isFinite(pubMs) ? pubMs : 0,
+              image: /^https?:\/\//i.test(item.image || "") ? item.image : "",
+              imageAlt: item.title
+            };
+          });
+      } catch {
+        return [];
+      }
     }
 
     let state = loadState();
     let posts = FALLBACK_POSTS;
     let isLoadingFeeds = false;
-    let lastFeedError = "";
+    let feedNote = "";
     let observer = null;
     let seenInViewport = new Set();
     let renderGeneration = 0;
@@ -577,38 +455,27 @@
     function getTzClockParts(tz) {
       try {
         const now = new Date();
-        const fmt = new Intl.DateTimeFormat("en-GB", {
-          timeZone: tz,
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false
-        });
+        const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
         const parts = fmt.formatToParts(now);
         const hh = Number(parts.find(p => p.type === "hour")?.value || 0);
         const mm = Number(parts.find(p => p.type === "minute")?.value || 0);
         return { minutesOfDay: hh * 60 + mm, formatted: fmt.format(now) };
       } catch {
         const now = new Date();
-        return {
-          minutesOfDay: now.getHours() * 60 + now.getMinutes(),
-          formatted: now.toTimeString().slice(0, 8)
-        };
+        return { minutesOfDay: now.getHours() * 60 + now.getMinutes(), formatted: now.toTimeString().slice(0, 8) };
       }
     }
 
     function parseHHMM(str) {
       const [h, m] = String(str || "00:00").split(":").map(Number);
-      if (Number.isNaN(h) || Number.isNaN(m)) return 0;
-      return Math.max(0, Math.min(1439, h * 60 + m));
+      return (Number.isNaN(h) || Number.isNaN(m)) ? 0 : Math.max(0, Math.min(1439, h * 60 + m));
     }
 
     function isInWindow(nowMin, startStr, endStr) {
       const start = parseHHMM(startStr);
       const end = parseHHMM(endStr);
       if (start === end) return true;
-      if (start < end) return nowMin >= start && nowMin < end;
-      return nowMin >= start || nowMin < end;
+      return start < end ? (nowMin >= start && nowMin < end) : (nowMin >= start || nowMin < end);
     }
 
     function getActiveRefreshRule() {
@@ -616,17 +483,9 @@
       const clock = getTzClockParts(s.timezone);
       const matched = (s.refreshWindows || []).find(w => isInWindow(clock.minutesOfDay, w.start, w.end));
       if (matched) {
-        return {
-          label: `${matched.label || "Window"} (${matched.start}–${matched.end})`,
-          minutes: Math.max(1, Number(matched.intervalMinutes) || 30),
-          clock: clock.formatted
-        };
+        return { label: `${matched.label || "Window"} (${matched.start}–${matched.end})`, minutes: Math.max(1, Number(matched.intervalMinutes) || 30), clock: clock.formatted };
       }
-      return {
-        label: "Default",
-        minutes: Math.max(1, Number(s.defaultIntervalMinutes) || 15),
-        clock: clock.formatted
-      };
+      return { label: "Default", minutes: Math.max(1, Number(s.defaultIntervalMinutes) || 15), clock: clock.formatted };
     }
 
     function getFollowedSourcesSet() {
@@ -641,26 +500,18 @@
       if (state.hiddenIds.includes(p.id)) return true;
       if (state.mutedSources.includes(p.source)) return true;
       const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
-      if (state.mutedKeywords.some(k => k && hay.includes(k.toLowerCase()))) return true;
-      return false;
+      return state.mutedKeywords.some(k => k && hay.includes(k.toLowerCase()));
     }
 
     function getCuratedPosts() {
       const q = state.search.trim().toLowerCase();
       let allowedTopics = new Set(Object.keys(state.topics));
-      if (state.view === "timeline" && state.activeTopic !== "__ALL__") {
-        allowedTopics = new Set([state.activeTopic]);
-      } else if (state.view === "selection") {
-        allowedTopics = new Set(state.selectedTopics);
-      }
+      if (state.view === "timeline" && state.activeTopic !== "__ALL__") allowedTopics = new Set([state.activeTopic]);
+      else if (state.view === "selection") allowedTopics = new Set(state.selectedTopics);
 
       const filtered = posts.filter(p => {
-        if (!allowedTopics.has(p.topic)) return false;
-        if (isPostBlocked(p)) return false;
-        if (q) {
-          const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (!allowedTopics.has(p.topic) || isPostBlocked(p)) return false;
+        if (q && !`${p.title} ${p.summary} ${p.source}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -668,10 +519,7 @@
       const deduped = [];
       let collapsed = 0;
       for (const p of filtered) {
-        if (seenClusters.has(p.cluster)) {
-          collapsed++;
-          continue;
-        }
+        if (seenClusters.has(p.cluster)) { collapsed++; continue; }
         seenClusters.add(p.cluster);
         deduped.push(p);
       }
@@ -684,14 +532,17 @@
     async function triggerRefresh(reason = "Manual") {
       if (isLoadingFeeds) return;
       isLoadingFeeds = true;
-      lastFeedError = "";
+      feedNote = "";
       updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
 
-      const live = await fetchLivePosts();
-      if (live.length > 0) {
-        posts = live;
+      const [rssItems, xItems] = await Promise.all([fetchLiveRssPosts(), fetchXPosts()]);
+      const combined = [...xItems, ...rssItems].sort((a, b) => (b.pubMs || 0) - (a.pubMs || 0));
+
+      if (combined.length > 0) {
+        posts = combined;
+        feedNote = `RSS: ${rssItems.length} · X: ${xItems.length}`;
       } else {
-        lastFeedError = "Live RSS feeds unavailable (fallback shown)";
+        feedNote = "Live feeds unavailable (fallback shown)";
       }
 
       state.lastRefreshedAt = Date.now();
@@ -716,11 +567,7 @@
       Object.keys(state.topics).forEach(topic => {
         const btn = document.createElement("button");
         btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
-        const count = posts.filter(p =>
-          p.topic === topic &&
-          !isPostBlocked(p) &&
-          (!state.hideRead || !state.readIds.includes(p.id))
-        ).length;
+        const count = posts.filter(p => p.topic === topic && !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
         btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${count}</span>`;
         btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(); render(); };
         topicNav.appendChild(btn);
@@ -730,18 +577,12 @@
         const v = btn.dataset.view;
         const isAll = btn.dataset.topic === "__ALL__";
         btn.classList.toggle("active", (v === "timeline" && isAll && state.activeTopic === "__ALL__") || (v !== "timeline" && state.view === v));
-        btn.onclick = () => {
-          state.view = v;
-          if (isAll) state.activeTopic = "__ALL__";
-          saveState();
-          render();
-        };
+        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(); render(); };
       });
 
-      const mutedCount = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
       document.getElementById("countAll").textContent = posts.filter(p => !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
       document.getElementById("countSelected").textContent = state.selectedTopics.length;
-      document.getElementById("countMuted").textContent = mutedCount;
+      document.getElementById("countMuted").textContent = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
 
       const chipsEl = document.getElementById("selectionChips");
       if (state.view === "selection") {
@@ -753,10 +594,8 @@
           chip.className = "chip" + (active ? " active" : "");
           chip.textContent = topic;
           chip.onclick = () => {
-            if (active) state.selectedTopics = state.selectedTopics.filter(t => t !== topic);
-            else state.selectedTopics.push(topic);
-            saveState();
-            render();
+            state.selectedTopics = active ? state.selectedTopics.filter(t => t !== topic) : [...state.selectedTopics, topic];
+            saveState(); render();
           };
           chipsEl.appendChild(chip);
         });
@@ -764,59 +603,43 @@
         chipsEl.style.display = "none";
       }
 
-      const titleMap = {
+      document.getElementById("viewTitle").textContent = {
         timeline: state.activeTopic === "__ALL__" ? "All Topics" : state.activeTopic,
         selection: "Selected Topics",
         manage: "Manage Topics & Sources",
         muted: "Hidden & Muted",
         settings: "Settings"
-      };
-      document.getElementById("viewTitle").textContent = titleMap[state.view] || "Pulse";
+      }[state.view] || "Pulse";
 
-      const timelineView = document.getElementById("timelineView");
-      const manageView = document.getElementById("manageView");
-      const mutedView = document.getElementById("mutedView");
-      const settingsView = document.getElementById("settingsView");
-
-      timelineView.style.display = (state.view === "timeline" || state.view === "selection") ? "flex" : "none";
-      manageView.style.display = state.view === "manage" ? "grid" : "none";
-      mutedView.style.display = state.view === "muted" ? "grid" : "none";
-      settingsView.style.display = state.view === "settings" ? "grid" : "none";
+      document.getElementById("timelineView").style.display = (state.view === "timeline" || state.view === "selection") ? "flex" : "none";
+      document.getElementById("manageView").style.display = state.view === "manage" ? "grid" : "none";
+      document.getElementById("mutedView").style.display = state.view === "muted" ? "grid" : "none";
+      document.getElementById("settingsView").style.display = state.view === "settings" ? "grid" : "none";
 
       const { visible, collapsed, readHiddenCount } = getCuratedPosts();
       document.getElementById("dedupStats").textContent = `${collapsed} duplicate post${collapsed === 1 ? "" : "s"} collapsed in current view`;
-
       updateStatusAndSchedule(readHiddenCount);
 
-      if (state.view === "timeline" || state.view === "selection") {
-        renderTimeline(visible);
-      } else if (state.view === "manage") {
-        renderManage();
-      } else if (state.view === "muted") {
-        renderMuted();
-      } else {
-        renderSettings();
-      }
+      if (state.view === "timeline" || state.view === "selection") renderTimeline(visible);
+      else if (state.view === "manage") renderManage();
+      else if (state.view === "muted") renderMuted();
+      else renderSettings();
 
       renderSuggested();
     }
 
     function updateStatusAndSchedule(readHiddenCount = 0) {
       const rule = getActiveRefreshRule();
-      const intervalMs = rule.minutes * 60 * 1000;
-      const elapsed = Date.now() - (state.lastRefreshedAt || Date.now());
-      const remainingMs = Math.max(0, intervalMs - elapsed);
+      const remainingMs = Math.max(0, rule.minutes * 60000 - (Date.now() - (state.lastRefreshedAt || Date.now())));
       const remMin = Math.floor(remainingMs / 60000);
       const remSec = Math.floor((remainingMs % 60000) / 1000);
-
       const autoText = isLoadingFeeds
-        ? "Refreshing RSS feeds..."
+        ? "Refreshing feeds..."
         : state.settings.autoRefreshEnabled
           ? `Auto-refresh: ${rule.label} · every ${rule.minutes}m (next in ${remMin}m ${String(remSec).padStart(2, "0")}s)`
           : "Auto-refresh: Off";
       const readText = `Read: ${state.readIds.length}${state.hideRead ? ` (${readHiddenCount} hidden)` : ""}`;
-      const errText = lastFeedError ? ` · ${lastFeedError}` : "";
-      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}${errText}`;
+      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}${feedNote ? ` · ${feedNote}` : ""}`;
       document.getElementById("railScheduleSummary").textContent = state.settings.autoRefreshEnabled
         ? `Active rule: ${rule.label} (${rule.minutes} min). Default: ${state.settings.defaultIntervalMinutes} min.`
         : "Auto-refresh is disabled in Settings.";
@@ -839,6 +662,7 @@
           <article class="post ${isRead ? "is-read" : ""}" data-id="${escapeHtml(p.id)}">
             <div class="post-meta">
               <span class="source-name">${escapeHtml(p.source)}</span>
+              <span class="origin-badge">${escapeHtml(p.origin || "RSS")}</span>
               <span class="topic-tag">${escapeHtml(p.topic)}</span>
               ${p.age ? `<span>${escapeHtml(p.age)}</span>` : ""}
               ${isRead ? `<span>• Read</span>` : ""}
@@ -863,15 +687,8 @@
       container.querySelectorAll('[data-action="toggle-read"]').forEach(btn => {
         btn.onclick = () => {
           const id = btn.dataset.id;
-          if (state.readIds.includes(id)) {
-            state.readIds = state.readIds.filter(x => x !== id);
-            showToast("Marked unread");
-          } else {
-            state.readIds.push(id);
-            showToast("Marked read");
-          }
-          saveState();
-          render();
+          state.readIds = state.readIds.includes(id) ? state.readIds.filter(x => x !== id) : [...state.readIds, id];
+          saveState(); render();
         };
       });
 
@@ -879,9 +696,7 @@
         btn.onclick = async () => {
           const post = visiblePosts.find(x => x.id === btn.dataset.id);
           if (!post) return;
-          if (navigator.share) {
-            try { await navigator.share({ title: post.title, url: post.url }); return; } catch {}
-          }
+          if (navigator.share) { try { await navigator.share({ title: post.title, url: post.url }); return; } catch {} }
           await navigator.clipboard?.writeText(post.url);
           showToast("Link copied to clipboard");
         };
@@ -890,9 +705,7 @@
       container.querySelectorAll('[data-action="hide"]').forEach(btn => {
         btn.onclick = () => {
           if (!state.hiddenIds.includes(btn.dataset.id)) state.hiddenIds.push(btn.dataset.id);
-          saveState();
-          showToast("Hidden from timeline");
-          render();
+          saveState(); showToast("Hidden from timeline"); render();
         };
       });
 
@@ -900,9 +713,7 @@
         btn.onclick = () => {
           const src = btn.dataset.source;
           if (!state.mutedSources.includes(src)) state.mutedSources.push(src);
-          saveState();
-          showToast(`Muted ${src}`);
-          render();
+          saveState(); showToast(`Muted ${src}`); render();
         };
       });
 
@@ -919,28 +730,20 @@
       observer = new IntersectionObserver(entries => {
         if (gen !== renderGeneration) return;
         if (Date.now() - startTime < 1200) {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) seenInViewport.add(entry.target.dataset.id);
-          });
+          entries.forEach(entry => { if (entry.isIntersecting) seenInViewport.add(entry.target.dataset.id); });
           return;
         }
         let changed = false;
         entries.forEach(entry => {
           const id = entry.target.dataset.id;
-          if (entry.isIntersecting) {
-            seenInViewport.add(id);
-          } else if (seenInViewport.has(id) && entry.boundingClientRect.bottom <= topbarHeight) {
-            if (!state.readIds.includes(id)) {
-              state.readIds.push(id);
-              entry.target.classList.add("is-read");
-              changed = true;
-            }
+          if (entry.isIntersecting) seenInViewport.add(id);
+          else if (seenInViewport.has(id) && entry.boundingClientRect.bottom <= topbarHeight && !state.readIds.includes(id)) {
+            state.readIds.push(id);
+            entry.target.classList.add("is-read");
+            changed = true;
           }
         });
-        if (changed) {
-          saveState();
-          updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
-        }
+        if (changed) { saveState(); updateStatusAndSchedule(getCuratedPosts().readHiddenCount); }
       }, { threshold: 0.15 });
 
       document.querySelectorAll(".post").forEach(el => observer.observe(el));
@@ -949,14 +752,10 @@
     function renderSettings() {
       const container = document.getElementById("settingsView");
       const s = state.settings;
-      const tzs = getTimezones();
-      const tzOptions = tzs.map(tz => `<option value="${escapeHtml(tz)}" ${tz === s.timezone ? "selected" : ""}>${escapeHtml(tz)}</option>`).join("");
-
+      const tzOptions = getTimezones().map(tz => `<option value="${escapeHtml(tz)}" ${tz === s.timezone ? "selected" : ""}>${escapeHtml(tz)}</option>`).join("");
       const windowsHtml = (s.refreshWindows || []).map(w => `
         <div class="list-row">
-          <div>
-            <strong>${escapeHtml(w.label || "Window")}</strong> · ${escapeHtml(w.start)} – ${escapeHtml(w.end)} · every ${Number(w.intervalMinutes)} min
-          </div>
+          <div><strong>${escapeHtml(w.label || "Window")}</strong> · ${escapeHtml(w.start)} – ${escapeHtml(w.end)} · every ${Number(w.intervalMinutes)} min</div>
           <button class="btn danger" data-remove-window="${escapeHtml(w.id)}">Remove</button>
         </div>
       `).join("") || `<div style="color:var(--muted);font-size:13px;">No time-of-day overrides configured.</div>`;
@@ -965,51 +764,27 @@
         <div class="card">
           <h3>Timezone &amp; Auto-Refresh</h3>
           <div class="field-grid">
-            <label class="field-label">
-              Timezone
-              <select class="select-input" id="tzSelect">${tzOptions}</select>
-            </label>
-            <label class="field-label">
-              Default Interval (minutes)
-              <input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" />
-            </label>
+            <label class="field-label">Timezone<select class="select-input" id="tzSelect">${tzOptions}</select></label>
+            <label class="field-label">Default Interval (minutes)<input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" /></label>
           </div>
           <div class="row-form">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} />
-              Enable automatic timeline refresh
+              <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
             </label>
             <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
           </div>
         </div>
-
         <div class="card">
           <h3>Time-of-Day Refresh Windows</h3>
-          <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">
-            Override the refresh interval for specific hours in your selected timezone (overnight ranges like 23:00 to 07:00 are supported).
-          </p>
+          <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">Override the refresh interval for specific hours in your selected timezone (overnight ranges like 23:00 to 07:00 are supported).</p>
           ${windowsHtml}
           <div class="field-grid" style="margin-top:12px;">
-            <label class="field-label">
-              Label
-              <input class="text-input" id="winLabel" placeholder="Overnight" />
-            </label>
-            <label class="field-label">
-              Start (HH:MM)
-              <input class="text-input" id="winStart" type="time" value="23:00" />
-            </label>
-            <label class="field-label">
-              End (HH:MM)
-              <input class="text-input" id="winEnd" type="time" value="07:00" />
-            </label>
-            <label class="field-label">
-              Interval (min)
-              <input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" />
-            </label>
+            <label class="field-label">Label<input class="text-input" id="winLabel" placeholder="Overnight" /></label>
+            <label class="field-label">Start (HH:MM)<input class="text-input" id="winStart" type="time" value="23:00" /></label>
+            <label class="field-label">End (HH:MM)<input class="text-input" id="winEnd" type="time" value="07:00" /></label>
+            <label class="field-label">Interval (min)<input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" /></label>
           </div>
-          <div class="row-form">
-            <button class="btn primary" id="addWindowBtn">Add Time Window</button>
-          </div>
+          <div class="row-form"><button class="btn primary" id="addWindowBtn">Add Time Window</button></div>
         </div>
       `;
 
@@ -1017,28 +792,22 @@
         state.settings.timezone = document.getElementById("tzSelect").value;
         state.settings.defaultIntervalMinutes = Math.max(1, Number(document.getElementById("defaultIntervalInput").value) || 15);
         state.settings.autoRefreshEnabled = document.getElementById("autoRefreshCheckbox").checked;
-        saveState();
-        showToast("Settings saved");
-        render();
+        saveState(); showToast("Settings saved"); render();
       };
-
       document.getElementById("addWindowBtn").onclick = () => {
-        const label = document.getElementById("winLabel").value.trim() || "Custom Window";
-        const start = document.getElementById("winStart").value || "23:00";
-        const end = document.getElementById("winEnd").value || "07:00";
-        const intervalMinutes = Math.max(1, Number(document.getElementById("winInterval").value) || 60);
-        state.settings.refreshWindows.push({ id: "w-" + Date.now(), label, start, end, intervalMinutes });
-        saveState();
-        showToast("Added refresh window");
-        render();
+        state.settings.refreshWindows.push({
+          id: "w-" + Date.now(),
+          label: document.getElementById("winLabel").value.trim() || "Custom Window",
+          start: document.getElementById("winStart").value || "23:00",
+          end: document.getElementById("winEnd").value || "07:00",
+          intervalMinutes: Math.max(1, Number(document.getElementById("winInterval").value) || 60)
+        });
+        saveState(); showToast("Added refresh window"); render();
       };
-
       container.querySelectorAll("[data-remove-window]").forEach(btn => {
         btn.onclick = () => {
-          const id = btn.dataset.removeWindow;
-          state.settings.refreshWindows = state.settings.refreshWindows.filter(w => w.id !== id);
-          saveState();
-          render();
+          state.settings.refreshWindows = state.settings.refreshWindows.filter(w => w.id !== btn.dataset.removeWindow);
+          saveState(); render();
         };
       });
     }
@@ -1052,12 +821,7 @@
             <button class="btn danger" data-remove-topic="${escapeHtml(topic)}">Remove Topic</button>
           </div>
           <div style="margin-top:8px;">
-            ${sources.map(src => `
-              <div class="list-row">
-                <span>${escapeHtml(src)}</span>
-                <button class="btn" data-remove-source="${escapeHtml(topic)}::${escapeHtml(src)}">Remove</button>
-              </div>
-            `).join("") || `<div style="color:var(--muted);font-size:13px;">No sources in this topic.</div>`}
+            ${sources.map(src => `<div class="list-row"><span>${escapeHtml(src)}</span><button class="btn" data-remove-source="${escapeHtml(topic)}::${escapeHtml(src)}">Remove</button></div>`).join("") || `<div style="color:var(--muted);font-size:13px;">No sources in this topic.</div>`}
           </div>
           <div class="row-form">
             <input class="text-input" placeholder="Add source to ${escapeHtml(topic)}..." data-source-input="${escapeHtml(topic)}" style="flex:1;min-width:180px;" />
@@ -1090,66 +854,48 @@
         if (!name || state.topics[name]) return;
         state.topics[name] = [];
         state.selectedTopics.push(name);
-        saveState();
-        showToast(`Added topic ${name}`);
-        render();
+        saveState(); showToast(`Added topic ${name}`); render();
       };
-
       container.querySelectorAll("[data-remove-topic]").forEach(btn => {
         btn.onclick = () => {
           const t = btn.dataset.removeTopic;
           delete state.topics[t];
           state.selectedTopics = state.selectedTopics.filter(x => x !== t);
           if (state.activeTopic === t) state.activeTopic = "__ALL__";
-          saveState();
-          render();
+          saveState(); render();
         };
       });
-
       container.querySelectorAll("[data-add-source]").forEach(btn => {
         btn.onclick = () => {
           const topic = btn.dataset.addSource;
-          const input = container.querySelector(`[data-source-input="${CSS.escape(topic)}"]`);
-          const val = input?.value.trim();
+          const val = container.querySelector(`[data-source-input="${CSS.escape(topic)}"]`)?.value.trim();
           if (!val) return;
           if (!state.topics[topic].includes(val)) state.topics[topic].push(val);
-          saveState();
-          showToast(`Following ${val}`);
-          render();
+          saveState(); showToast(`Following ${val}`); render();
         };
       });
-
       container.querySelectorAll("[data-remove-source]").forEach(btn => {
         btn.onclick = () => {
           const [topic, src] = btn.dataset.removeSource.split("::");
           state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
-          saveState();
-          render();
+          saveState(); render();
         };
       });
-
       document.getElementById("exportJsonBtn").onclick = () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
         a.download = "pulse-config.json";
         a.click();
       };
-
       const fileInput = document.getElementById("importFileInput");
       document.getElementById("importJsonBtn").onclick = () => fileInput.click();
       fileInput.onchange = async () => {
         const file = fileInput.files?.[0];
         if (!file) return;
         try {
-          const imported = JSON.parse(await file.text());
-          state = { ...structuredClone(DEFAULT_STATE), ...imported };
-          saveState();
-          showToast("Imported configuration");
-          render();
-        } catch {
-          showToast("Invalid JSON file");
-        }
+          state = { ...structuredClone(DEFAULT_STATE), ...JSON.parse(await file.text()) };
+          saveState(); showToast("Imported configuration"); render();
+        } catch { showToast("Invalid JSON file"); }
       };
     }
 
@@ -1179,32 +925,15 @@
       document.getElementById("addMuteKwBtn").onclick = () => {
         const kw = document.getElementById("muteKwInput").value.trim();
         if (!kw || state.mutedKeywords.includes(kw)) return;
-        state.mutedKeywords.push(kw);
-        saveState();
-        render();
+        state.mutedKeywords.push(kw); saveState(); render();
       };
-
       container.querySelectorAll("[data-unmute-kw]").forEach(btn => {
-        btn.onclick = () => {
-          state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw);
-          saveState();
-          render();
-        };
+        btn.onclick = () => { state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw); saveState(); render(); };
       });
-
       container.querySelectorAll("[data-unmute-src]").forEach(btn => {
-        btn.onclick = () => {
-          state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc);
-          saveState();
-          render();
-        };
+        btn.onclick = () => { state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc); saveState(); render(); };
       });
-
-      document.getElementById("clearHiddenBtn").onclick = () => {
-        state.hiddenIds = [];
-        saveState();
-        render();
-      };
+      document.getElementById("clearHiddenBtn").onclick = () => { state.hiddenIds = []; saveState(); render(); };
     }
 
     function renderSuggested() {
@@ -1214,77 +943,41 @@
         const isFollowed = followed.has(item.source);
         return `
           <div class="list-row">
-            <div>
-              <div style="font-weight:600;">${escapeHtml(item.source)}</div>
-              <div style="font-size:11px;color:var(--muted);">${escapeHtml(item.topic)}</div>
-            </div>
+            <div><div style="font-weight:600;">${escapeHtml(item.source)}</div><div style="font-size:11px;color:var(--muted);">${escapeHtml(item.topic)}</div></div>
             <button class="btn" ${isFollowed ? "disabled" : ""} data-follow-topic="${escapeHtml(item.topic)}" data-follow-source="${escapeHtml(item.source)}">${isFollowed ? "Following" : "Follow"}</button>
           </div>
         `;
       }).join("");
-
       el.querySelectorAll("[data-follow-source]").forEach(btn => {
         btn.onclick = () => {
-          const t = btn.dataset.followTopic;
-          const s = btn.dataset.followSource;
+          const t = btn.dataset.followTopic, s = btn.dataset.followSource;
           if (!state.topics[t]) state.topics[t] = [];
           if (!state.topics[t].includes(s)) state.topics[t].push(s);
-          saveState();
-          showToast(`Followed ${s}`);
-          render();
+          saveState(); showToast(`Followed ${s}`); render();
         };
       });
     }
 
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     document.getElementById("refreshNowBtn").onclick = () => triggerRefresh("Manual");
-    document.getElementById("toggleHideMedia").onclick = () => {
-      state.hideMedia = !state.hideMedia;
-      saveState();
-      render();
-    };
+    document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(); render(); };
     document.getElementById("markAllReadBtn").onclick = () => {
-      const { visible } = getCuratedPosts();
       const set = new Set(state.readIds);
-      visible.forEach(p => set.add(p.id));
+      getCuratedPosts().visible.forEach(p => set.add(p.id));
       state.readIds = Array.from(set);
-      saveState();
-      showToast("Marked visible posts as read");
-      render();
+      saveState(); showToast("Marked visible posts as read"); render();
     };
-    document.getElementById("toggleTheme").onclick = () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      saveState();
-      render();
-    };
-    document.getElementById("toggleHideRead").onclick = () => {
-      state.hideRead = !state.hideRead;
-      saveState();
-      render();
-    };
-    document.getElementById("resetRead").onclick = () => {
-      state.readIds = [];
-      saveState();
-      showToast("Read status reset");
-      render();
-    };
-    document.getElementById("searchInput").oninput = e => {
-      state.search = e.target.value;
-      saveState();
-      render();
-    };
+    document.getElementById("toggleTheme").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; saveState(); render(); };
+    document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(); render(); };
+    document.getElementById("resetRead").onclick = () => { state.readIds = []; saveState(); showToast("Read status reset"); render(); };
+    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(); render(); };
 
     setInterval(() => {
       const rule = getActiveRefreshRule();
-      const intervalMs = rule.minutes * 60 * 1000;
-      if (state.settings.autoRefreshEnabled && Date.now() - (state.lastRefreshedAt || 0) >= intervalMs) {
+      if (state.settings.autoRefreshEnabled && Date.now() - (state.lastRefreshedAt || 0) >= rule.minutes * 60000) {
         triggerRefresh("Auto");
         return;
       }
