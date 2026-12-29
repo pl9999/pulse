@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pulse — Curated Timeline</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M10 34h10l6-16 10 32 7-18h11' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M10 34h10l6-16 10 32 7-18h11' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
   <style>
     :root {
       --bg: #f6f7f9;
@@ -18,8 +27,7 @@
       --chip-active: #0f172a;
       --chip-active-text: #ffffff;
       --danger: #b91c1c;
-      --ok: #15803d;
-      --read-opacity: 0.48;
+      --read-opacity: 0.45;
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     }
 
@@ -36,13 +44,19 @@
       --chip-active: #e7ecf3;
       --chip-active-text: #0b0e14;
       --danger: #f87171;
-      --ok: #4ade80;
-      --read-opacity: 0.42;
+      --read-opacity: 0.4;
       --shadow: none;
     }
 
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.45; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+    }
     a { color: inherit; text-decoration: none; }
     button, input, select { font: inherit; color: inherit; }
 
@@ -52,10 +66,8 @@
       max-width: 1360px;
       margin: 0 auto;
       min-height: 100vh;
-      gap: 0;
     }
 
-    /* Left Sidebar (Reeder-style) */
     .sidebar {
       border-right: 1px solid var(--border);
       background: var(--panel);
@@ -111,24 +123,19 @@
     .nav-btn.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
     .count-pill { font-size: 11px; opacity: 0.75; }
 
-    /* Center Timeline (X-style) */
-    .main {
-      border-right: 1px solid var(--border);
-      background: var(--bg);
-      min-width: 0;
-    }
+    .main { border-right: 1px solid var(--border); background: var(--bg); min-width: 0; }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 10;
       backdrop-filter: blur(10px);
-      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      background: color-mix(in srgb, var(--panel) 90%, transparent);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .topbar-row {
       display: flex;
@@ -138,6 +145,7 @@
       flex-wrap: wrap;
     }
     .topbar-title { font-size: 17px; font-weight: 700; margin: 0; }
+    .status-line { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
     .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .btn {
@@ -191,14 +199,22 @@
       background: var(--chip-bg);
       font-size: 11px;
     }
-    .post-title {
-      font-size: 15.5px;
-      font-weight: 650;
-      margin: 0 0 4px;
-      display: block;
-    }
+    .post-title { font-size: 15.5px; font-weight: 650; margin: 0 0 6px; display: block; }
     .post-title:hover { text-decoration: underline; }
     .post-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+    .post-media {
+      margin: 0 0 10px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .post-media img {
+      display: block;
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+    }
     .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .action-btn {
       display: inline-flex;
@@ -214,7 +230,6 @@
     }
     .action-btn:hover { background: var(--panel-2); color: var(--text); }
 
-    /* Right Rail */
     .rail {
       padding: 16px;
       display: flex;
@@ -233,7 +248,7 @@
       box-shadow: var(--shadow);
     }
     .card h3 { margin: 0 0 8px; font-size: 14px; }
-    .search-input, .text-input {
+    .search-input, .text-input, .select-input {
       width: 100%;
       padding: 8px 10px;
       border-radius: 8px;
@@ -246,15 +261,18 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 6px 0;
+      padding: 8px 0;
       border-bottom: 1px solid var(--border);
       font-size: 13px;
+      flex-wrap: wrap;
     }
     .list-row:last-child { border-bottom: 0; }
 
-    /* Manage & Muted Panels */
     .section-grid { padding: 16px; display: grid; gap: 14px; }
-    .row-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .row-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+    .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+    .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+
     .toast {
       position: fixed;
       bottom: 18px;
@@ -313,6 +331,9 @@
           <span>Hidden / Muted</span>
           <span class="count-pill" id="countMuted">0</span>
         </button>
+        <button class="nav-btn" data-view="settings">
+          <span>Settings</span>
+        </button>
       </div>
 
       <div class="nav-group">
@@ -326,23 +347,30 @@
         <div class="topbar-row">
           <h1 class="topbar-title" id="viewTitle">All Topics</h1>
           <div class="toolbar">
+            <button class="btn" id="refreshNowBtn">Refresh</button>
             <button class="btn" id="toggleHideRead">Hide Read: Off</button>
             <button class="btn" id="resetRead">Reset Read</button>
             <button class="btn" id="toggleTheme">Dark Mode</button>
           </div>
         </div>
+        <div class="status-line" id="statusLine"></div>
         <div class="chips" id="selectionChips" style="display:none;"></div>
       </header>
 
       <section class="timeline" id="timelineView"></section>
       <section class="section-grid" id="manageView" style="display:none;"></section>
       <section class="section-grid" id="mutedView" style="display:none;"></section>
+      <section class="section-grid" id="settingsView" style="display:none;"></section>
     </main>
 
     <aside class="rail">
       <div class="card">
         <h3>Search Timeline</h3>
         <input class="search-input" id="searchInput" type="search" placeholder="Filter headlines or sources..." />
+      </div>
+      <div class="card">
+        <h3>Auto-Refresh Schedule</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted);" id="railScheduleSummary"></p>
       </div>
       <div class="card">
         <h3>Deduplication</h3>
@@ -358,7 +386,31 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = "pulse_state_v1";
+    const STORAGE_KEY = "pulse_state_v2";
+
+    function svgCard(label, subtitle, c1, c2) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+        <rect width="800" height="400" fill="url(#g)"/>
+        <circle cx="670" cy="70" r="140" fill="rgba(255,255,255,0.08)"/>
+        <text x="44" y="295" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="38" font-weight="700">${escapeXml(label)}</text>
+        <text x="44" y="340" fill="rgba(255,255,255,0.82)" font-family="system-ui,-apple-system,sans-serif" font-size="22">${escapeXml(subtitle)}</text>
+      </svg>`;
+      return "data:image/svg+xml," + encodeURIComponent(svg);
+    }
+
+    function escapeXml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    const DEFAULT_SETTINGS = {
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
+      autoRefreshEnabled: true,
+      defaultIntervalMinutes: 15,
+      refreshWindows: [
+        { id: "w-night", label: "Overnight", start: "23:00", end: "07:00", intervalMinutes: 60 }
+      ]
+    };
 
     const DEFAULT_STATE = {
       theme: "light",
@@ -376,7 +428,10 @@
       readIds: [],
       hiddenIds: [],
       mutedSources: [],
-      mutedKeywords: []
+      mutedKeywords: [],
+      settings: structuredClone(DEFAULT_SETTINGS),
+      refreshCount: 0,
+      lastRefreshedAt: Date.now()
     };
 
     const SUGGESTED_SOURCES = [
@@ -388,28 +443,54 @@
     ];
 
     const SAMPLE_POSTS = [
-      { id: "p1", cluster: "rates", topic: "Finance", source: "Reuters Business", title: "Central bank officials signal patience on rate cuts into next quarter", summary: "Bond yields eased slightly as policymakers weighed services inflation against cooling manufacturing.", url: "https://www.reuters.com/business/", age: "14m" },
-      { id: "p2", cluster: "rates", topic: "News", source: "Reuters", title: "Markets price lower odds of near-term rate cut after jobs print", summary: "Traders adjusted expectations following mixed labor data across major economies.", url: "https://www.reuters.com/", age: "19m" },
-      { id: "p3", cluster: "rates", topic: "Finance", source: "Polymarket Money", title: "Prediction markets shift on Q2 rate-cut contracts", summary: "Liquidity rose sharply on front-end monetary policy markets after morning remarks.", url: "https://polymarket.com/", age: "27m" },
-      { id: "p4", cluster: "f1-floor", topic: "Formula 1", source: "F1.com", title: "Technical teams bring final floor revisions ahead of winter testing", summary: "Aero departments are locking down correlation baselines before shakedown runs begin.", url: "https://www.formula1.com/", age: "42m" },
-      { id: "p5", cluster: "f1-floor", topic: "Formula 1", source: "Crash.net", title: "Why late-season floor updates matter for next year's car", summary: "Engineers explain how edge-wing geometry carries over into the new regulation cycle.", url: "https://www.crash.net/f1", age: "55m" },
-      { id: "p6", cluster: "apple", topic: "Technology", source: "9to5Mac", title: "macOS point release refines Stage Manager and external display scaling", summary: "Early testers note smoother HiDPI switching on multi-monitor setups.", url: "https://9to5mac.com/", age: "1h" },
-      { id: "p7", cluster: "apple", topic: "Technology", source: "Macrumors", title: "Rumored OLED MacBook Pro timeline points to late-cycle panel ramp", summary: "Supply-chain notes suggest tandem OLED remains focused on higher-tier models.", url: "https://www.macrumors.com/", age: "1h" },
-      { id: "p8", cluster: "space", topic: "Technology", source: "NASA", title: "Deep-space communications array completes optical downlink test", summary: "Telemetry frames arrived with minimal packet loss during scheduled pass.", url: "https://www.nasa.gov/", age: "2h" },
-      { id: "p9", cluster: "x-ai", topic: "Technology", source: "Elon Musk", title: "Compute cluster expansion targets faster inference latency", summary: "Short update outlining power-delivery milestones and next-gen rack density.", url: "https://x.com/", age: "2h" },
-      { id: "p10", cluster: "geopol", topic: "News", source: "BBC", title: "Maritime insurers review Red Sea transit guidance for bulk carriers", summary: "Operators are balancing canal fees against longer Cape routing times.", url: "https://www.bbc.com/news", age: "3h" },
-      { id: "p11", cluster: "geopol", topic: "News", source: "Polymarket", title: "Shipping-lane disruption contracts see elevated volume", summary: "Contract pricing reflects heightened sensitivity to regional port advisories.", url: "https://polymarket.com/", age: "3h" }
+      { id: "p1", cluster: "rates", topic: "Finance", source: "Reuters Business", title: "Central bank officials signal patience on rate cuts into next quarter", summary: "Bond yields eased slightly as policymakers weighed services inflation against cooling manufacturing.", url: "https://www.reuters.com/business/", age: "14m", image: svgCard("Rates & Yields", "Reuters Business", "#0f172a", "#1d4ed8"), imageAlt: "Rates and yields graphic" },
+      { id: "p2", cluster: "rates", topic: "News", source: "Reuters", title: "Markets price lower odds of near-term rate cut after jobs print", summary: "Traders adjusted expectations following mixed labor data across major economies.", url: "https://www.reuters.com/", age: "19m", image: svgCard("Labor Data", "Reuters Wire", "#111827", "#334155"), imageAlt: "Labor data graphic" },
+      { id: "p3", cluster: "rates", topic: "Finance", source: "Polymarket Money", title: "Prediction markets shift on Q2 rate-cut contracts", summary: "Liquidity rose sharply on front-end monetary policy markets after morning remarks.", url: "https://polymarket.com/", age: "27m", image: svgCard("Contract Odds", "Polymarket Money", "#1e1b4b", "#4f46e5"), imageAlt: "Prediction market graphic" },
+      { id: "p4", cluster: "f1-floor", topic: "Formula 1", source: "F1.com", title: "Technical teams bring final floor revisions ahead of winter testing", summary: "Aero departments are locking down correlation baselines before shakedown runs begin.", url: "https://www.formula1.com/", age: "42m", image: svgCard("Aero Floor Spec", "Formula 1 Technical", "#450a0a", "#dc2626"), imageAlt: "Formula 1 floor spec card" },
+      { id: "p5", cluster: "f1-floor", topic: "Formula 1", source: "Crash.net", title: "Why late-season floor updates matter for next year's car", summary: "Engineers explain how edge-wing geometry carries over into the new regulation cycle.", url: "https://www.crash.net/f1", age: "55m", image: svgCard("Edge Wing Carryover", "Crash.net F1", "#18181b", "#ef4444"), imageAlt: "Edge wing carryover card" },
+      { id: "p6", cluster: "apple", topic: "Technology", source: "9to5Mac", title: "macOS point release refines Stage Manager and external display scaling", summary: "Early testers note smoother HiDPI switching on multi-monitor setups.", url: "https://9to5mac.com/", age: "1h", image: svgCard("HiDPI Scaling", "9to5Mac", "#0f172a", "#0284c7"), imageAlt: "macOS display scaling card" },
+      { id: "p7", cluster: "apple", topic: "Technology", source: "Macrumors", title: "Rumored OLED MacBook Pro timeline points to late-cycle panel ramp", summary: "Supply-chain notes suggest tandem OLED remains focused on higher-tier models.", url: "https://www.macrumors.com/", age: "1h", image: svgCard("Tandem OLED", "MacRumors", "#1e293b", "#6366f1"), imageAlt: "OLED panel card" },
+      { id: "p8", cluster: "space", topic: "Technology", source: "NASA", title: "Deep-space communications array completes optical downlink test", summary: "Telemetry frames arrived with minimal packet loss during scheduled pass.", url: "https://www.nasa.gov/", age: "2h", image: svgCard("Optical Downlink", "NASA Telemetry", "#090d16", "#2563eb"), imageAlt: "NASA optical downlink card" },
+      { id: "p9", cluster: "x-ai", topic: "Technology", source: "Elon Musk", title: "Compute cluster expansion targets faster inference latency", summary: "Short update outlining power-delivery milestones and next-gen rack density.", url: "https://x.com/", age: "2h", image: svgCard("Cluster Density", "Compute Update", "#0f172a", "#0d9488"), imageAlt: "Compute cluster card" },
+      { id: "p10", cluster: "geopol", topic: "News", source: "BBC", title: "Maritime insurers review Red Sea transit guidance for bulk carriers", summary: "Operators are balancing canal fees against longer Cape routing times.", url: "https://www.bbc.com/news", age: "3h", image: svgCard("Maritime Routing", "BBC News", "#3b0764", "#9333ea"), imageAlt: "Maritime routing card" },
+      { id: "p11", cluster: "geopol", topic: "News", source: "Polymarket", title: "Shipping-lane disruption contracts see elevated volume", summary: "Contract pricing reflects heightened sensitivity to regional port advisories.", url: "https://polymarket.com/", age: "3h", image: svgCard("Port Volume", "Polymarket", "#172554", "#3b82f6"), imageAlt: "Port volume card" }
     ];
+
+    const FALLBACK_TIMEZONES = [
+      "UTC", "Europe/London", "Europe/Madrid", "Europe/Berlin", "Europe/Paris",
+      "America/New_York", "America/Chicago", "America/Los_Angeles",
+      "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"
+    ];
+
+    function getTimezones() {
+      if (typeof Intl.supportedValuesOf === "function") {
+        try { return Intl.supportedValuesOf("timeZone"); } catch {}
+      }
+      return FALLBACK_TIMEZONES;
+    }
 
     let state = loadState();
     let observer = null;
+    let seenInViewport = new Set();
+    let renderGeneration = 0;
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        return { ...structuredClone(DEFAULT_STATE), ...parsed, topics: parsed.topics || structuredClone(DEFAULT_STATE.topics) };
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          topics: parsed.topics || structuredClone(DEFAULT_STATE.topics),
+          settings: {
+            ...structuredClone(DEFAULT_SETTINGS),
+            ...(parsed.settings || {}),
+            refreshWindows: Array.isArray(parsed.settings?.refreshWindows)
+              ? parsed.settings.refreshWindows
+              : structuredClone(DEFAULT_SETTINGS.refreshWindows)
+          }
+        };
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
@@ -427,17 +508,79 @@
       showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
     }
 
+    function getTzClockParts(tz) {
+      try {
+        const now = new Date();
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+        const parts = fmt.formatToParts(now);
+        const hh = Number(parts.find(p => p.type === "hour")?.value || 0);
+        const mm = Number(parts.find(p => p.type === "minute")?.value || 0);
+        return { minutesOfDay: hh * 60 + mm, formatted: fmt.format(now) };
+      } catch {
+        const now = new Date();
+        return {
+          minutesOfDay: now.getHours() * 60 + now.getMinutes(),
+          formatted: now.toTimeString().slice(0, 8)
+        };
+      }
+    }
+
+    function parseHHMM(str) {
+      const [h, m] = String(str || "00:00").split(":").map(Number);
+      if (Number.isNaN(h) || Number.isNaN(m)) return 0;
+      return Math.max(0, Math.min(1439, h * 60 + m));
+    }
+
+    function isInWindow(nowMin, startStr, endStr) {
+      const start = parseHHMM(startStr);
+      const end = parseHHMM(endStr);
+      if (start === end) return true;
+      if (start < end) return nowMin >= start && nowMin < end;
+      return nowMin >= start || nowMin < end; // overnight window e.g. 23:00 - 07:00
+    }
+
+    function getActiveRefreshRule() {
+      const s = state.settings;
+      const clock = getTzClockParts(s.timezone);
+      const matched = (s.refreshWindows || []).find(w => isInWindow(clock.minutesOfDay, w.start, w.end));
+      if (matched) {
+        return {
+          label: `${matched.label || "Window"} (${matched.start}–${matched.end})`,
+          minutes: Math.max(1, Number(matched.intervalMinutes) || 30),
+          clock: clock.formatted
+        };
+      }
+      return {
+        label: "Default",
+        minutes: Math.max(1, Number(s.defaultIntervalMinutes) || 15),
+        clock: clock.formatted
+      };
+    }
+
     function getFollowedSourcesSet() {
       const set = new Set();
       Object.values(state.topics).forEach(arr => arr.forEach(s => set.add(s)));
       return set;
     }
 
-    function getCuratedPosts() {
+    function isPostBlocked(p) {
       const followed = getFollowedSourcesSet();
-      const q = state.search.trim().toLowerCase();
-      const mutedKw = state.mutedKeywords.map(k => k.toLowerCase());
+      if (!followed.has(p.source)) return true;
+      if (state.hiddenIds.includes(p.id)) return true;
+      if (state.mutedSources.includes(p.source)) return true;
+      const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
+      if (state.mutedKeywords.some(k => k && hay.includes(k.toLowerCase()))) return true;
+      return false;
+    }
 
+    function getCuratedPosts() {
+      const q = state.search.trim().toLowerCase();
       let allowedTopics = new Set(Object.keys(state.topics));
       if (state.view === "timeline" && state.activeTopic !== "__ALL__") {
         allowedTopics = new Set([state.activeTopic]);
@@ -447,16 +590,14 @@
 
       const filtered = SAMPLE_POSTS.filter(p => {
         if (!allowedTopics.has(p.topic)) return false;
-        if (!followed.has(p.source)) return false;
-        if (state.hiddenIds.includes(p.id)) return false;
-        if (state.mutedSources.includes(p.source)) return false;
-        const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
-        if (mutedKw.some(k => k && hay.includes(k))) return false;
-        if (q && !hay.includes(q)) return false;
+        if (isPostBlocked(p)) return false;
+        if (q) {
+          const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
 
-      // Deduplicate by storyCluster (keep first occurrence)
       const seenClusters = new Set();
       const deduped = [];
       let collapsed = 0;
@@ -469,23 +610,37 @@
         deduped.push(p);
       }
 
+      const readHiddenCount = state.hideRead ? deduped.filter(p => state.readIds.includes(p.id)).length : 0;
       const visible = state.hideRead ? deduped.filter(p => !state.readIds.includes(p.id)) : deduped;
-      return { visible, collapsed, totalBeforeHideRead: deduped.length };
+      return { visible, collapsed, readHiddenCount };
+    }
+
+    function triggerRefresh(reason = "Manual") {
+      state.lastRefreshedAt = Date.now();
+      state.refreshCount = (state.refreshCount || 0) + 1;
+      saveState();
+      render();
+      showToast(`${reason} refresh complete`);
     }
 
     function render() {
       document.documentElement.setAttribute("data-theme", state.theme);
       document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
       document.getElementById("toggleHideRead").textContent = `Hide Read: ${state.hideRead ? "On" : "Off"}`;
+      document.getElementById("toggleHideRead").classList.toggle("primary", state.hideRead);
       document.getElementById("searchInput").value = state.search;
 
-      // Sidebar topic nav
+      // Sidebar topics
       const topicNav = document.getElementById("topicNav");
       topicNav.innerHTML = "";
       Object.keys(state.topics).forEach(topic => {
         const btn = document.createElement("button");
         btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
-        const count = SAMPLE_POSTS.filter(p => p.topic === topic && state.topics[topic].includes(p.source) && !state.hiddenIds.includes(p.id) && !state.mutedSources.includes(p.source)).length;
+        const count = SAMPLE_POSTS.filter(p =>
+          p.topic === topic &&
+          !isPostBlocked(p) &&
+          (!state.hideRead || !state.readIds.includes(p.id))
+        ).length;
         btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${count}</span>`;
         btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(); render(); };
         topicNav.appendChild(btn);
@@ -504,7 +659,7 @@
       });
 
       const mutedCount = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
-      document.getElementById("countAll").textContent = SAMPLE_POSTS.length;
+      document.getElementById("countAll").textContent = SAMPLE_POSTS.filter(p => !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
       document.getElementById("countSelected").textContent = state.selectedTopics.length;
       document.getElementById("countMuted").textContent = mutedCount;
 
@@ -530,41 +685,68 @@
         chipsEl.style.display = "none";
       }
 
-      // Title
       const titleMap = {
         timeline: state.activeTopic === "__ALL__" ? "All Topics" : state.activeTopic,
         selection: "Selected Topics",
         manage: "Manage Topics & Sources",
-        muted: "Hidden & Muted"
+        muted: "Hidden & Muted",
+        settings: "Settings"
       };
       document.getElementById("viewTitle").textContent = titleMap[state.view] || "Pulse";
 
       const timelineView = document.getElementById("timelineView");
       const manageView = document.getElementById("manageView");
       const mutedView = document.getElementById("mutedView");
+      const settingsView = document.getElementById("settingsView");
 
       timelineView.style.display = (state.view === "timeline" || state.view === "selection") ? "flex" : "none";
       manageView.style.display = state.view === "manage" ? "grid" : "none";
       mutedView.style.display = state.view === "muted" ? "grid" : "none";
+      settingsView.style.display = state.view === "settings" ? "grid" : "none";
 
-      const { visible, collapsed } = getCuratedPosts();
+      const { visible, collapsed, readHiddenCount } = getCuratedPosts();
       document.getElementById("dedupStats").textContent = `${collapsed} duplicate post${collapsed === 1 ? "" : "s"} collapsed in current view`;
+
+      updateStatusAndSchedule(readHiddenCount);
 
       if (state.view === "timeline" || state.view === "selection") {
         renderTimeline(visible);
       } else if (state.view === "manage") {
         renderManage();
-      } else {
+      } else if (state.view === "muted") {
         renderMuted();
+      } else {
+        renderSettings();
       }
 
       renderSuggested();
     }
 
+    function updateStatusAndSchedule(readHiddenCount = 0) {
+      const rule = getActiveRefreshRule();
+      const intervalMs = rule.minutes * 60 * 1000;
+      const elapsed = Date.now() - (state.lastRefreshedAt || Date.now());
+      const remainingMs = Math.max(0, intervalMs - elapsed);
+      const remMin = Math.floor(remainingMs / 60000);
+      const remSec = Math.floor((remainingMs % 60000) / 1000);
+
+      const autoText = state.settings.autoRefreshEnabled
+        ? `Auto-refresh: ${rule.label} · every ${rule.minutes}m (next in ${remMin}m ${String(remSec).padStart(2, "0")}s)`
+        : "Auto-refresh: Off";
+      const readText = `Read: ${state.readIds.length}${state.hideRead ? ` (${readHiddenCount} hidden)` : ""}`;
+      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}`;
+      document.getElementById("railScheduleSummary").textContent = state.settings.autoRefreshEnabled
+        ? `Active rule: ${rule.label} (${rule.minutes} min). Default: ${state.settings.defaultIntervalMinutes} min.`
+        : "Auto-refresh is disabled in Settings.";
+    }
+
     function renderTimeline(posts) {
       const container = document.getElementById("timelineView");
       if (!posts.length) {
-        container.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">No posts match your current filters.</div>`;
+        const msg = state.hideRead && state.readIds.length
+          ? `All matching posts are marked read. Toggle "Hide Read: Off" or click "Reset Read" to show them.`
+          : "No posts match your current filters.";
+        container.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">${escapeHtml(msg)}</div>`;
         return;
       }
 
@@ -580,7 +762,13 @@
             </div>
             <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>
             <p class="post-summary">${escapeHtml(p.summary)}</p>
+            ${p.image ? `
+              <a class="post-media" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">
+                <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt || p.title)}" loading="lazy" onerror="this.closest('.post-media').style.display='none'" />
+              </a>
+            ` : ""}
             <div class="post-actions">
+              <button class="action-btn" data-action="toggle-read" data-id="${escapeHtml(p.id)}">${isRead ? "Mark Unread" : "Mark Read"}</button>
               <button class="action-btn" data-action="share" data-id="${escapeHtml(p.id)}">Share</button>
               <button class="action-btn" data-action="hide" data-id="${escapeHtml(p.id)}">Don't show items like this</button>
               <button class="action-btn" data-action="mute-source" data-source="${escapeHtml(p.source)}">Mute ${escapeHtml(p.source)}</button>
@@ -588,6 +776,21 @@
           </article>
         `;
       }).join("");
+
+      container.querySelectorAll('[data-action="toggle-read"]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.id;
+          if (state.readIds.includes(id)) {
+            state.readIds = state.readIds.filter(x => x !== id);
+            showToast("Marked unread");
+          } else {
+            state.readIds.push(id);
+            showToast("Marked read");
+          }
+          saveState();
+          render();
+        };
+      });
 
       container.querySelectorAll('[data-action="share"]').forEach(btn => {
         btn.onclick = async () => {
@@ -625,14 +828,25 @@
 
     function setupScrollToRead() {
       if (observer) observer.disconnect();
-      const seenInViewport = new Set();
+      seenInViewport = new Set();
+      const gen = ++renderGeneration;
+      const startTime = Date.now();
+
       observer = new IntersectionObserver(entries => {
+        if (gen !== renderGeneration) return;
+        // Ignore initial mount callbacks before the user has actually scrolled
+        if (Date.now() - startTime < 600) {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) seenInViewport.add(entry.target.dataset.id);
+          });
+          return;
+        }
         let changed = false;
         entries.forEach(entry => {
           const id = entry.target.dataset.id;
           if (entry.isIntersecting) {
             seenInViewport.add(id);
-          } else if (seenInViewport.has(id) && entry.boundingClientRect.top < 0) {
+          } else if (seenInViewport.has(id) && entry.boundingClientRect.bottom < 0) {
             if (!state.readIds.includes(id)) {
               state.readIds.push(id);
               entry.target.classList.add("is-read");
@@ -640,10 +854,110 @@
             }
           }
         });
-        if (changed) saveState();
-      }, { threshold: 0.25 });
+        if (changed) {
+          saveState();
+          updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
+        }
+      }, { threshold: 0.15 });
 
       document.querySelectorAll(".post").forEach(el => observer.observe(el));
+    }
+
+    function renderSettings() {
+      const container = document.getElementById("settingsView");
+      const s = state.settings;
+      const tzs = getTimezones();
+      const tzOptions = tzs.map(tz => `<option value="${escapeHtml(tz)}" ${tz === s.timezone ? "selected" : ""}>${escapeHtml(tz)}</option>`).join("");
+
+      const windowsHtml = (s.refreshWindows || []).map(w => `
+        <div class="list-row">
+          <div>
+            <strong>${escapeHtml(w.label || "Window")}</strong> · ${escapeHtml(w.start)} – ${escapeHtml(w.end)} · every ${Number(w.intervalMinutes)} min
+          </div>
+          <button class="btn danger" data-remove-window="${escapeHtml(w.id)}">Remove</button>
+        </div>
+      `).join("") || `<div style="color:var(--muted);font-size:13px;">No time-of-day overrides configured.</div>`;
+
+      container.innerHTML = `
+        <div class="card">
+          <h3>Timezone &amp; Auto-Refresh</h3>
+          <div class="field-grid">
+            <label class="field-label">
+              Timezone
+              <select class="select-input" id="tzSelect">${tzOptions}</select>
+            </label>
+            <label class="field-label">
+              Default Interval (minutes)
+              <input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" />
+            </label>
+          </div>
+          <div class="row-form">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} />
+              Enable automatic timeline refresh
+            </label>
+            <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Time-of-Day Refresh Windows</h3>
+          <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">
+            Override the refresh interval for specific hours in your selected timezone (overnight ranges like 23:00 to 07:00 are supported).
+          </p>
+          ${windowsHtml}
+          <div class="field-grid" style="margin-top:12px;">
+            <label class="field-label">
+              Label
+              <input class="text-input" id="winLabel" placeholder="Overnight" />
+            </label>
+            <label class="field-label">
+              Start (HH:MM)
+              <input class="text-input" id="winStart" type="time" value="23:00" />
+            </label>
+            <label class="field-label">
+              End (HH:MM)
+              <input class="text-input" id="winEnd" type="time" value="07:00" />
+            </label>
+            <label class="field-label">
+              Interval (min)
+              <input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" />
+            </label>
+          </div>
+          <div class="row-form">
+            <button class="btn primary" id="addWindowBtn">Add Time Window</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("saveSettingsBtn").onclick = () => {
+        state.settings.timezone = document.getElementById("tzSelect").value;
+        state.settings.defaultIntervalMinutes = Math.max(1, Number(document.getElementById("defaultIntervalInput").value) || 15);
+        state.settings.autoRefreshEnabled = document.getElementById("autoRefreshCheckbox").checked;
+        saveState();
+        showToast("Settings saved");
+        render();
+      };
+
+      document.getElementById("addWindowBtn").onclick = () => {
+        const label = document.getElementById("winLabel").value.trim() || "Custom Window";
+        const start = document.getElementById("winStart").value || "23:00";
+        const end = document.getElementById("winEnd").value || "07:00";
+        const intervalMinutes = Math.max(1, Number(document.getElementById("winInterval").value) || 60);
+        state.settings.refreshWindows.push({ id: "w-" + Date.now(), label, start, end, intervalMinutes });
+        saveState();
+        showToast("Added refresh window");
+        render();
+      };
+
+      container.querySelectorAll("[data-remove-window]").forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.removeWindow;
+          state.settings.refreshWindows = state.settings.refreshWindows.filter(w => w.id !== id);
+          saveState();
+          render();
+        };
+      });
     }
 
     function renderManage() {
@@ -847,6 +1161,7 @@
         .replace(/"/g, "&quot;");
     }
 
+    document.getElementById("refreshNowBtn").onclick = () => triggerRefresh("Manual");
     document.getElementById("toggleTheme").onclick = () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
       saveState();
@@ -868,6 +1183,17 @@
       saveState();
       render();
     };
+
+    // Auto-refresh scheduler tick (every 1s for accurate countdown & window checks)
+    setInterval(() => {
+      const rule = getActiveRefreshRule();
+      const intervalMs = rule.minutes * 60 * 1000;
+      if (state.settings.autoRefreshEnabled && Date.now() - (state.lastRefreshedAt || 0) >= intervalMs) {
+        triggerRefresh("Auto");
+        return;
+      }
+      updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
+    }, 1000);
 
     render();
   </script>
