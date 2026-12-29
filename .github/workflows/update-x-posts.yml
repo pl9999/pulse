@@ -22,7 +22,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install twikit
-        run: pip install --upgrade twikit
+        run: pip install --pre twikit
 
       - name: Fetch X posts
         env:
