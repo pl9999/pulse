@@ -1,25 +1,875 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pulse</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="text/babel" data-presets="react" src="./PulseApp.jsx"></script>
-    <script type="text/babel" data-presets="react">
-      const rootEl = document.getElementById("root");
-      const AppComponent = window.PulseApp || (typeof PulseApp !== "undefined" ? PulseApp : null);
-      if (AppComponent) {
-        ReactDOM.createRoot(rootEl).render(<AppComponent />);
-      } else {
-        rootEl.innerHTML = "<p style='padding:24px;font-family:sans-serif'>Export or attach PulseApp to window.PulseApp in PulseApp.jsx.</p>";
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse — Curated Timeline</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --panel-2: #f1f3f6;
+      --text: #0f1419;
+      --muted: #536471;
+      --border: #e2e8f0;
+      --accent: #0f172a;
+      --accent-text: #ffffff;
+      --chip-bg: #eef2f6;
+      --chip-active: #0f172a;
+      --chip-active-text: #ffffff;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --read-opacity: 0.48;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0e14;
+      --panel: #111622;
+      --panel-2: #182030;
+      --text: #e7ecf3;
+      --muted: #8b9bb0;
+      --border: #232d40;
+      --accent: #e7ecf3;
+      --accent-text: #0b0e14;
+      --chip-bg: #1b2436;
+      --chip-active: #e7ecf3;
+      --chip-active-text: #0b0e14;
+      --danger: #f87171;
+      --ok: #4ade80;
+      --read-opacity: 0.42;
+      --shadow: none;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.45; }
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font: inherit; color: inherit; }
+
+    .app {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr) 310px;
+      max-width: 1360px;
+      margin: 0 auto;
+      min-height: 100vh;
+      gap: 0;
+    }
+
+    /* Left Sidebar (Reeder-style) */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+      padding: 16px 12px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+    }
+    .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--muted);
+    }
+
+    .nav-group { display: flex; flex-direction: column; gap: 2px; }
+    .nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 6px 10px 4px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 14px;
+    }
+    .nav-btn:hover { background: var(--panel-2); }
+    .nav-btn.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+    .count-pill { font-size: 11px; opacity: 0.75; }
+
+    /* Center Timeline (X-style) */
+    .main {
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; margin: 0; }
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .btn:hover { background: var(--panel-2); }
+    .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .btn.danger { color: var(--danger); }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--chip-bg);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--chip-active); color: var(--chip-active-text); border-color: var(--chip-active); font-weight: 600; }
+
+    .timeline { display: flex; flex-direction: column; }
+    .post {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      transition: opacity 0.25s ease;
+    }
+    .post.is-read { opacity: var(--read-opacity); }
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .source-name { font-weight: 700; color: var(--text); }
+    .topic-tag {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      font-size: 11px;
+    }
+    .post-title {
+      font-size: 15.5px;
+      font-weight: 650;
+      margin: 0 0 4px;
+      display: block;
+    }
+    .post-title:hover { text-decoration: underline; }
+    .post-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+    .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .action-btn:hover { background: var(--panel-2); color: var(--text); }
+
+    /* Right Rail */
+    .rail {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 14px; }
+    .search-input, .text-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      font-size: 13px;
+    }
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .list-row:last-child { border-bottom: 0; }
+
+    /* Manage & Muted Panels */
+    .section-grid { padding: 16px; display: grid; gap: 14px; }
+    .row-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1024px) {
+      .app { grid-template-columns: 210px minmax(0, 1fr); }
+      .rail { display: none; }
+    }
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 12h4l2-6 4 12 2-6h4" />
+          </svg>
+          <span>Pulse</span>
+        </div>
+        <span class="brand-badge">No Ads</span>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Views</div>
+        <button class="nav-btn active" data-view="timeline" data-topic="__ALL__">
+          <span>All Topics</span>
+          <span class="count-pill" id="countAll">0</span>
+        </button>
+        <button class="nav-btn" data-view="selection">
+          <span>Selected Topics</span>
+          <span class="count-pill" id="countSelected">0</span>
+        </button>
+        <button class="nav-btn" data-view="manage">
+          <span>Manage &amp; Sources</span>
+        </button>
+        <button class="nav-btn" data-view="muted">
+          <span>Hidden / Muted</span>
+          <span class="count-pill" id="countMuted">0</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">By Topic</div>
+        <div id="topicNav"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-row">
+          <h1 class="topbar-title" id="viewTitle">All Topics</h1>
+          <div class="toolbar">
+            <button class="btn" id="toggleHideRead">Hide Read: Off</button>
+            <button class="btn" id="resetRead">Reset Read</button>
+            <button class="btn" id="toggleTheme">Dark Mode</button>
+          </div>
+        </div>
+        <div class="chips" id="selectionChips" style="display:none;"></div>
+      </header>
+
+      <section class="timeline" id="timelineView"></section>
+      <section class="section-grid" id="manageView" style="display:none;"></section>
+      <section class="section-grid" id="mutedView" style="display:none;"></section>
+    </main>
+
+    <aside class="rail">
+      <div class="card">
+        <h3>Search Timeline</h3>
+        <input class="search-input" id="searchInput" type="search" placeholder="Filter headlines or sources..." />
+      </div>
+      <div class="card">
+        <h3>Deduplication</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted);" id="dedupStats">0 duplicates collapsed</p>
+      </div>
+      <div class="card">
+        <h3>Suggested Sources</h3>
+        <div id="suggestedList"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "pulse_state_v1";
+
+    const DEFAULT_STATE = {
+      theme: "light",
+      view: "timeline",
+      activeTopic: "__ALL__",
+      selectedTopics: ["News", "Finance", "Formula 1", "Technology"],
+      hideRead: false,
+      search: "",
+      topics: {
+        "News": ["Polymarket", "Reuters", "BBC"],
+        "Finance": ["Polymarket Money", "Reuters Business"],
+        "Formula 1": ["Crash.net", "F1.com"],
+        "Technology": ["Elon Musk", "NASA", "9to5Mac", "Macrumors"]
+      },
+      readIds: [],
+      hiddenIds: [],
+      mutedSources: [],
+      mutedKeywords: []
+    };
+
+    const SUGGESTED_SOURCES = [
+      { topic: "News", source: "AP News" },
+      { topic: "Finance", source: "Financial Times" },
+      { topic: "Formula 1", source: "Autosport" },
+      { topic: "Technology", source: "Ars Technica" },
+      { topic: "Technology", source: "The Verge" }
+    ];
+
+    const SAMPLE_POSTS = [
+      { id: "p1", cluster: "rates", topic: "Finance", source: "Reuters Business", title: "Central bank officials signal patience on rate cuts into next quarter", summary: "Bond yields eased slightly as policymakers weighed services inflation against cooling manufacturing.", url: "https://www.reuters.com/business/", age: "14m" },
+      { id: "p2", cluster: "rates", topic: "News", source: "Reuters", title: "Markets price lower odds of near-term rate cut after jobs print", summary: "Traders adjusted expectations following mixed labor data across major economies.", url: "https://www.reuters.com/", age: "19m" },
+      { id: "p3", cluster: "rates", topic: "Finance", source: "Polymarket Money", title: "Prediction markets shift on Q2 rate-cut contracts", summary: "Liquidity rose sharply on front-end monetary policy markets after morning remarks.", url: "https://polymarket.com/", age: "27m" },
+      { id: "p4", cluster: "f1-floor", topic: "Formula 1", source: "F1.com", title: "Technical teams bring final floor revisions ahead of winter testing", summary: "Aero departments are locking down correlation baselines before shakedown runs begin.", url: "https://www.formula1.com/", age: "42m" },
+      { id: "p5", cluster: "f1-floor", topic: "Formula 1", source: "Crash.net", title: "Why late-season floor updates matter for next year's car", summary: "Engineers explain how edge-wing geometry carries over into the new regulation cycle.", url: "https://www.crash.net/f1", age: "55m" },
+      { id: "p6", cluster: "apple", topic: "Technology", source: "9to5Mac", title: "macOS point release refines Stage Manager and external display scaling", summary: "Early testers note smoother HiDPI switching on multi-monitor setups.", url: "https://9to5mac.com/", age: "1h" },
+      { id: "p7", cluster: "apple", topic: "Technology", source: "Macrumors", title: "Rumored OLED MacBook Pro timeline points to late-cycle panel ramp", summary: "Supply-chain notes suggest tandem OLED remains focused on higher-tier models.", url: "https://www.macrumors.com/", age: "1h" },
+      { id: "p8", cluster: "space", topic: "Technology", source: "NASA", title: "Deep-space communications array completes optical downlink test", summary: "Telemetry frames arrived with minimal packet loss during scheduled pass.", url: "https://www.nasa.gov/", age: "2h" },
+      { id: "p9", cluster: "x-ai", topic: "Technology", source: "Elon Musk", title: "Compute cluster expansion targets faster inference latency", summary: "Short update outlining power-delivery milestones and next-gen rack density.", url: "https://x.com/", age: "2h" },
+      { id: "p10", cluster: "geopol", topic: "News", source: "BBC", title: "Maritime insurers review Red Sea transit guidance for bulk carriers", summary: "Operators are balancing canal fees against longer Cape routing times.", url: "https://www.bbc.com/news", age: "3h" },
+      { id: "p11", cluster: "geopol", topic: "News", source: "Polymarket", title: "Shipping-lane disruption contracts see elevated volume", summary: "Contract pricing reflects heightened sensitivity to regional port advisories.", url: "https://polymarket.com/", age: "3h" }
+    ];
+
+    let state = loadState();
+    let observer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...parsed, topics: parsed.topics || structuredClone(DEFAULT_STATE.topics) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
       }
-    </script>
-  </body>
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function getFollowedSourcesSet() {
+      const set = new Set();
+      Object.values(state.topics).forEach(arr => arr.forEach(s => set.add(s)));
+      return set;
+    }
+
+    function getCuratedPosts() {
+      const followed = getFollowedSourcesSet();
+      const q = state.search.trim().toLowerCase();
+      const mutedKw = state.mutedKeywords.map(k => k.toLowerCase());
+
+      let allowedTopics = new Set(Object.keys(state.topics));
+      if (state.view === "timeline" && state.activeTopic !== "__ALL__") {
+        allowedTopics = new Set([state.activeTopic]);
+      } else if (state.view === "selection") {
+        allowedTopics = new Set(state.selectedTopics);
+      }
+
+      const filtered = SAMPLE_POSTS.filter(p => {
+        if (!allowedTopics.has(p.topic)) return false;
+        if (!followed.has(p.source)) return false;
+        if (state.hiddenIds.includes(p.id)) return false;
+        if (state.mutedSources.includes(p.source)) return false;
+        const hay = `${p.title} ${p.summary} ${p.source}`.toLowerCase();
+        if (mutedKw.some(k => k && hay.includes(k))) return false;
+        if (q && !hay.includes(q)) return false;
+        return true;
+      });
+
+      // Deduplicate by storyCluster (keep first occurrence)
+      const seenClusters = new Set();
+      const deduped = [];
+      let collapsed = 0;
+      for (const p of filtered) {
+        if (seenClusters.has(p.cluster)) {
+          collapsed++;
+          continue;
+        }
+        seenClusters.add(p.cluster);
+        deduped.push(p);
+      }
+
+      const visible = state.hideRead ? deduped.filter(p => !state.readIds.includes(p.id)) : deduped;
+      return { visible, collapsed, totalBeforeHideRead: deduped.length };
+    }
+
+    function render() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
+      document.getElementById("toggleHideRead").textContent = `Hide Read: ${state.hideRead ? "On" : "Off"}`;
+      document.getElementById("searchInput").value = state.search;
+
+      // Sidebar topic nav
+      const topicNav = document.getElementById("topicNav");
+      topicNav.innerHTML = "";
+      Object.keys(state.topics).forEach(topic => {
+        const btn = document.createElement("button");
+        btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
+        const count = SAMPLE_POSTS.filter(p => p.topic === topic && state.topics[topic].includes(p.source) && !state.hiddenIds.includes(p.id) && !state.mutedSources.includes(p.source)).length;
+        btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${count}</span>`;
+        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(); render(); };
+        topicNav.appendChild(btn);
+      });
+
+      document.querySelectorAll('.sidebar .nav-btn[data-view]').forEach(btn => {
+        const v = btn.dataset.view;
+        const isAll = btn.dataset.topic === "__ALL__";
+        btn.classList.toggle("active", (v === "timeline" && isAll && state.activeTopic === "__ALL__") || (v !== "timeline" && state.view === v));
+        btn.onclick = () => {
+          state.view = v;
+          if (isAll) state.activeTopic = "__ALL__";
+          saveState();
+          render();
+        };
+      });
+
+      const mutedCount = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
+      document.getElementById("countAll").textContent = SAMPLE_POSTS.length;
+      document.getElementById("countSelected").textContent = state.selectedTopics.length;
+      document.getElementById("countMuted").textContent = mutedCount;
+
+      // Selection chips
+      const chipsEl = document.getElementById("selectionChips");
+      if (state.view === "selection") {
+        chipsEl.style.display = "flex";
+        chipsEl.innerHTML = "";
+        Object.keys(state.topics).forEach(topic => {
+          const active = state.selectedTopics.includes(topic);
+          const chip = document.createElement("button");
+          chip.className = "chip" + (active ? " active" : "");
+          chip.textContent = topic;
+          chip.onclick = () => {
+            if (active) state.selectedTopics = state.selectedTopics.filter(t => t !== topic);
+            else state.selectedTopics.push(topic);
+            saveState();
+            render();
+          };
+          chipsEl.appendChild(chip);
+        });
+      } else {
+        chipsEl.style.display = "none";
+      }
+
+      // Title
+      const titleMap = {
+        timeline: state.activeTopic === "__ALL__" ? "All Topics" : state.activeTopic,
+        selection: "Selected Topics",
+        manage: "Manage Topics & Sources",
+        muted: "Hidden & Muted"
+      };
+      document.getElementById("viewTitle").textContent = titleMap[state.view] || "Pulse";
+
+      const timelineView = document.getElementById("timelineView");
+      const manageView = document.getElementById("manageView");
+      const mutedView = document.getElementById("mutedView");
+
+      timelineView.style.display = (state.view === "timeline" || state.view === "selection") ? "flex" : "none";
+      manageView.style.display = state.view === "manage" ? "grid" : "none";
+      mutedView.style.display = state.view === "muted" ? "grid" : "none";
+
+      const { visible, collapsed } = getCuratedPosts();
+      document.getElementById("dedupStats").textContent = `${collapsed} duplicate post${collapsed === 1 ? "" : "s"} collapsed in current view`;
+
+      if (state.view === "timeline" || state.view === "selection") {
+        renderTimeline(visible);
+      } else if (state.view === "manage") {
+        renderManage();
+      } else {
+        renderMuted();
+      }
+
+      renderSuggested();
+    }
+
+    function renderTimeline(posts) {
+      const container = document.getElementById("timelineView");
+      if (!posts.length) {
+        container.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">No posts match your current filters.</div>`;
+        return;
+      }
+
+      container.innerHTML = posts.map(p => {
+        const isRead = state.readIds.includes(p.id);
+        return `
+          <article class="post ${isRead ? "is-read" : ""}" data-id="${escapeHtml(p.id)}">
+            <div class="post-meta">
+              <span class="source-name">${escapeHtml(p.source)}</span>
+              <span class="topic-tag">${escapeHtml(p.topic)}</span>
+              <span>${escapeHtml(p.age)}</span>
+              ${isRead ? `<span>• Read</span>` : ""}
+            </div>
+            <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>
+            <p class="post-summary">${escapeHtml(p.summary)}</p>
+            <div class="post-actions">
+              <button class="action-btn" data-action="share" data-id="${escapeHtml(p.id)}">Share</button>
+              <button class="action-btn" data-action="hide" data-id="${escapeHtml(p.id)}">Don't show items like this</button>
+              <button class="action-btn" data-action="mute-source" data-source="${escapeHtml(p.source)}">Mute ${escapeHtml(p.source)}</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll('[data-action="share"]').forEach(btn => {
+        btn.onclick = async () => {
+          const post = posts.find(x => x.id === btn.dataset.id);
+          if (!post) return;
+          if (navigator.share) {
+            try { await navigator.share({ title: post.title, url: post.url }); return; } catch {}
+          }
+          await navigator.clipboard?.writeText(post.url);
+          showToast("Link copied to clipboard");
+        };
+      });
+
+      container.querySelectorAll('[data-action="hide"]').forEach(btn => {
+        btn.onclick = () => {
+          if (!state.hiddenIds.includes(btn.dataset.id)) state.hiddenIds.push(btn.dataset.id);
+          saveState();
+          showToast("Hidden from timeline");
+          render();
+        };
+      });
+
+      container.querySelectorAll('[data-action="mute-source"]').forEach(btn => {
+        btn.onclick = () => {
+          const src = btn.dataset.source;
+          if (!state.mutedSources.includes(src)) state.mutedSources.push(src);
+          saveState();
+          showToast(`Muted ${src}`);
+          render();
+        };
+      });
+
+      setupScrollToRead();
+    }
+
+    function setupScrollToRead() {
+      if (observer) observer.disconnect();
+      const seenInViewport = new Set();
+      observer = new IntersectionObserver(entries => {
+        let changed = false;
+        entries.forEach(entry => {
+          const id = entry.target.dataset.id;
+          if (entry.isIntersecting) {
+            seenInViewport.add(id);
+          } else if (seenInViewport.has(id) && entry.boundingClientRect.top < 0) {
+            if (!state.readIds.includes(id)) {
+              state.readIds.push(id);
+              entry.target.classList.add("is-read");
+              changed = true;
+            }
+          }
+        });
+        if (changed) saveState();
+      }, { threshold: 0.25 });
+
+      document.querySelectorAll(".post").forEach(el => observer.observe(el));
+    }
+
+    function renderManage() {
+      const container = document.getElementById("manageView");
+      const topicCards = Object.entries(state.topics).map(([topic, sources]) => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h3 style="margin:0;">${escapeHtml(topic)}</h3>
+            <button class="btn danger" data-remove-topic="${escapeHtml(topic)}">Remove Topic</button>
+          </div>
+          <div style="margin-top:8px;">
+            ${sources.map(src => `
+              <div class="list-row">
+                <span>${escapeHtml(src)}</span>
+                <button class="btn" data-remove-source="${escapeHtml(topic)}::${escapeHtml(src)}">Remove</button>
+              </div>
+            `).join("") || `<div style="color:var(--muted);font-size:13px;">No sources in this topic.</div>`}
+          </div>
+          <div class="row-form">
+            <input class="text-input" placeholder="Add source to ${escapeHtml(topic)}..." data-source-input="${escapeHtml(topic)}" style="flex:1;min-width:180px;" />
+            <button class="btn primary" data-add-source="${escapeHtml(topic)}">Follow Source</button>
+          </div>
+        </div>
+      `).join("");
+
+      container.innerHTML = `
+        <div class="card">
+          <h3>Add Topic</h3>
+          <div class="row-form">
+            <input class="text-input" id="newTopicInput" placeholder="e.g., Space, Energy, AI..." style="flex:1;min-width:200px;" />
+            <button class="btn primary" id="addTopicBtn">Add Topic</button>
+          </div>
+        </div>
+        ${topicCards}
+        <div class="card">
+          <h3>Backup &amp; Restore</h3>
+          <div class="row-form">
+            <button class="btn" id="exportJsonBtn">Export JSON</button>
+            <button class="btn" id="importJsonBtn">Import JSON</button>
+            <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
+          </div>
+        </div>
+      `;
+
+      document.getElementById("addTopicBtn").onclick = () => {
+        const name = document.getElementById("newTopicInput").value.trim();
+        if (!name || state.topics[name]) return;
+        state.topics[name] = [];
+        state.selectedTopics.push(name);
+        saveState();
+        showToast(`Added topic ${name}`);
+        render();
+      };
+
+      container.querySelectorAll("[data-remove-topic]").forEach(btn => {
+        btn.onclick = () => {
+          const t = btn.dataset.removeTopic;
+          delete state.topics[t];
+          state.selectedTopics = state.selectedTopics.filter(x => x !== t);
+          if (state.activeTopic === t) state.activeTopic = "__ALL__";
+          saveState();
+          render();
+        };
+      });
+
+      container.querySelectorAll("[data-add-source]").forEach(btn => {
+        btn.onclick = () => {
+          const topic = btn.dataset.addSource;
+          const input = container.querySelector(`[data-source-input="${CSS.escape(topic)}"]`);
+          const val = input?.value.trim();
+          if (!val) return;
+          if (!state.topics[topic].includes(val)) state.topics[topic].push(val);
+          saveState();
+          showToast(`Following ${val}`);
+          render();
+        };
+      });
+
+      container.querySelectorAll("[data-remove-source]").forEach(btn => {
+        btn.onclick = () => {
+          const [topic, src] = btn.dataset.removeSource.split("::");
+          state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
+          saveState();
+          render();
+        };
+      });
+
+      document.getElementById("exportJsonBtn").onclick = () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "pulse-config.json";
+        a.click();
+      };
+
+      const fileInput = document.getElementById("importFileInput");
+      document.getElementById("importJsonBtn").onclick = () => fileInput.click();
+      fileInput.onchange = async () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        try {
+          const imported = JSON.parse(await file.text());
+          state = { ...structuredClone(DEFAULT_STATE), ...imported };
+          saveState();
+          showToast("Imported configuration");
+          render();
+        } catch {
+          showToast("Invalid JSON file");
+        }
+      };
+    }
+
+    function renderMuted() {
+      const container = document.getElementById("mutedView");
+      container.innerHTML = `
+        <div class="card">
+          <h3>Mute Keyword</h3>
+          <div class="row-form">
+            <input class="text-input" id="muteKwInput" placeholder="e.g., rumor, crypto, paywall..." style="flex:1;min-width:200px;" />
+            <button class="btn primary" id="addMuteKwBtn">Mute Keyword</button>
+          </div>
+          <div style="margin-top:10px;">
+            ${state.mutedKeywords.map(k => `<div class="list-row"><span>${escapeHtml(k)}</span><button class="btn" data-unmute-kw="${escapeHtml(k)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:13px;">No muted keywords.</div>`}
+          </div>
+        </div>
+        <div class="card">
+          <h3>Muted Sources</h3>
+          ${state.mutedSources.map(s => `<div class="list-row"><span>${escapeHtml(s)}</span><button class="btn" data-unmute-src="${escapeHtml(s)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:13px;">No muted sources.</div>`}
+        </div>
+        <div class="card">
+          <h3>Hidden Posts (${state.hiddenIds.length})</h3>
+          <button class="btn" id="clearHiddenBtn">Restore All Hidden Posts</button>
+        </div>
+      `;
+
+      document.getElementById("addMuteKwBtn").onclick = () => {
+        const kw = document.getElementById("muteKwInput").value.trim();
+        if (!kw || state.mutedKeywords.includes(kw)) return;
+        state.mutedKeywords.push(kw);
+        saveState();
+        render();
+      };
+
+      container.querySelectorAll("[data-unmute-kw]").forEach(btn => {
+        btn.onclick = () => {
+          state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw);
+          saveState();
+          render();
+        };
+      });
+
+      container.querySelectorAll("[data-unmute-src]").forEach(btn => {
+        btn.onclick = () => {
+          state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc);
+          saveState();
+          render();
+        };
+      });
+
+      document.getElementById("clearHiddenBtn").onclick = () => {
+        state.hiddenIds = [];
+        saveState();
+        render();
+      };
+    }
+
+    function renderSuggested() {
+      const el = document.getElementById("suggestedList");
+      const followed = getFollowedSourcesSet();
+      el.innerHTML = SUGGESTED_SOURCES.map(item => {
+        const isFollowed = followed.has(item.source);
+        return `
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600;">${escapeHtml(item.source)}</div>
+              <div style="font-size:11px;color:var(--muted);">${escapeHtml(item.topic)}</div>
+            </div>
+            <button class="btn" ${isFollowed ? "disabled" : ""} data-follow-topic="${escapeHtml(item.topic)}" data-follow-source="${escapeHtml(item.source)}">${isFollowed ? "Following" : "Follow"}</button>
+          </div>
+        `;
+      }).join("");
+
+      el.querySelectorAll("[data-follow-source]").forEach(btn => {
+        btn.onclick = () => {
+          const t = btn.dataset.followTopic;
+          const s = btn.dataset.followSource;
+          if (!state.topics[t]) state.topics[t] = [];
+          if (!state.topics[t].includes(s)) state.topics[t].push(s);
+          saveState();
+          showToast(`Followed ${s}`);
+          render();
+        };
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.getElementById("toggleTheme").onclick = () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      saveState();
+      render();
+    };
+    document.getElementById("toggleHideRead").onclick = () => {
+      state.hideRead = !state.hideRead;
+      saveState();
+      render();
+    };
+    document.getElementById("resetRead").onclick = () => {
+      state.readIds = [];
+      saveState();
+      showToast("Read status reset");
+      render();
+    };
+    document.getElementById("searchInput").oninput = e => {
+      state.search = e.target.value;
+      saveState();
+      render();
+    };
+
+    render();
+  </script>
+</body>
 </html>
