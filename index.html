@@ -212,7 +212,7 @@
     .post-media img {
       display: block;
       width: 100%;
-      max-height: 260px;
+      max-height: 280px;
       object-fit: cover;
     }
     .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -348,6 +348,8 @@
           <h1 class="topbar-title" id="viewTitle">All Topics</h1>
           <div class="toolbar">
             <button class="btn" id="refreshNowBtn">Refresh</button>
+            <button class="btn" id="toggleHideMedia">Hide Media: Off</button>
+            <button class="btn" id="markAllReadBtn">Mark All Read</button>
             <button class="btn" id="toggleHideRead">Hide Read: Off</button>
             <button class="btn" id="resetRead">Reset Read</button>
             <button class="btn" id="toggleTheme">Dark Mode</button>
@@ -386,22 +388,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = "pulse_state_v2";
-
-    function svgCard(label, subtitle, c1, c2) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-        <rect width="800" height="400" fill="url(#g)"/>
-        <circle cx="670" cy="70" r="140" fill="rgba(255,255,255,0.08)"/>
-        <text x="44" y="295" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="38" font-weight="700">${escapeXml(label)}</text>
-        <text x="44" y="340" fill="rgba(255,255,255,0.82)" font-family="system-ui,-apple-system,sans-serif" font-size="22">${escapeXml(subtitle)}</text>
-      </svg>`;
-      return "data:image/svg+xml," + encodeURIComponent(svg);
-    }
-
-    function escapeXml(s) {
-      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
+    const STORAGE_KEY = "pulse_state_v3";
 
     const DEFAULT_SETTINGS = {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
@@ -418,6 +405,7 @@
       activeTopic: "__ALL__",
       selectedTopics: ["News", "Finance", "Formula 1", "Technology"],
       hideRead: false,
+      hideMedia: false,
       search: "",
       topics: {
         "News": ["Polymarket", "Reuters", "BBC"],
@@ -442,18 +430,21 @@
       { topic: "Technology", source: "The Verge" }
     ];
 
-    const SAMPLE_POSTS = [
-      { id: "p1", cluster: "rates", topic: "Finance", source: "Reuters Business", title: "Central bank officials signal patience on rate cuts into next quarter", summary: "Bond yields eased slightly as policymakers weighed services inflation against cooling manufacturing.", url: "https://www.reuters.com/business/", age: "14m", image: svgCard("Rates & Yields", "Reuters Business", "#0f172a", "#1d4ed8"), imageAlt: "Rates and yields graphic" },
-      { id: "p2", cluster: "rates", topic: "News", source: "Reuters", title: "Markets price lower odds of near-term rate cut after jobs print", summary: "Traders adjusted expectations following mixed labor data across major economies.", url: "https://www.reuters.com/", age: "19m", image: svgCard("Labor Data", "Reuters Wire", "#111827", "#334155"), imageAlt: "Labor data graphic" },
-      { id: "p3", cluster: "rates", topic: "Finance", source: "Polymarket Money", title: "Prediction markets shift on Q2 rate-cut contracts", summary: "Liquidity rose sharply on front-end monetary policy markets after morning remarks.", url: "https://polymarket.com/", age: "27m", image: svgCard("Contract Odds", "Polymarket Money", "#1e1b4b", "#4f46e5"), imageAlt: "Prediction market graphic" },
-      { id: "p4", cluster: "f1-floor", topic: "Formula 1", source: "F1.com", title: "Technical teams bring final floor revisions ahead of winter testing", summary: "Aero departments are locking down correlation baselines before shakedown runs begin.", url: "https://www.formula1.com/", age: "42m", image: svgCard("Aero Floor Spec", "Formula 1 Technical", "#450a0a", "#dc2626"), imageAlt: "Formula 1 floor spec card" },
-      { id: "p5", cluster: "f1-floor", topic: "Formula 1", source: "Crash.net", title: "Why late-season floor updates matter for next year's car", summary: "Engineers explain how edge-wing geometry carries over into the new regulation cycle.", url: "https://www.crash.net/f1", age: "55m", image: svgCard("Edge Wing Carryover", "Crash.net F1", "#18181b", "#ef4444"), imageAlt: "Edge wing carryover card" },
-      { id: "p6", cluster: "apple", topic: "Technology", source: "9to5Mac", title: "macOS point release refines Stage Manager and external display scaling", summary: "Early testers note smoother HiDPI switching on multi-monitor setups.", url: "https://9to5mac.com/", age: "1h", image: svgCard("HiDPI Scaling", "9to5Mac", "#0f172a", "#0284c7"), imageAlt: "macOS display scaling card" },
-      { id: "p7", cluster: "apple", topic: "Technology", source: "Macrumors", title: "Rumored OLED MacBook Pro timeline points to late-cycle panel ramp", summary: "Supply-chain notes suggest tandem OLED remains focused on higher-tier models.", url: "https://www.macrumors.com/", age: "1h", image: svgCard("Tandem OLED", "MacRumors", "#1e293b", "#6366f1"), imageAlt: "OLED panel card" },
-      { id: "p8", cluster: "space", topic: "Technology", source: "NASA", title: "Deep-space communications array completes optical downlink test", summary: "Telemetry frames arrived with minimal packet loss during scheduled pass.", url: "https://www.nasa.gov/", age: "2h", image: svgCard("Optical Downlink", "NASA Telemetry", "#090d16", "#2563eb"), imageAlt: "NASA optical downlink card" },
-      { id: "p9", cluster: "x-ai", topic: "Technology", source: "Elon Musk", title: "Compute cluster expansion targets faster inference latency", summary: "Short update outlining power-delivery milestones and next-gen rack density.", url: "https://x.com/", age: "2h", image: svgCard("Cluster Density", "Compute Update", "#0f172a", "#0d9488"), imageAlt: "Compute cluster card" },
-      { id: "p10", cluster: "geopol", topic: "News", source: "BBC", title: "Maritime insurers review Red Sea transit guidance for bulk carriers", summary: "Operators are balancing canal fees against longer Cape routing times.", url: "https://www.bbc.com/news", age: "3h", image: svgCard("Maritime Routing", "BBC News", "#3b0764", "#9333ea"), imageAlt: "Maritime routing card" },
-      { id: "p11", cluster: "geopol", topic: "News", source: "Polymarket", title: "Shipping-lane disruption contracts see elevated volume", summary: "Contract pricing reflects heightened sensitivity to regional port advisories.", url: "https://polymarket.com/", age: "3h", image: svgCard("Port Volume", "Polymarket", "#172554", "#3b82f6"), imageAlt: "Port volume card" }
+    const FEED_SOURCES = {
+      "Reuters": "https://feeds.reuters.com/reuters/topNews",
+      "Reuters Business": "https://feeds.reuters.com/reuters/businessNews",
+      "BBC": "https://feeds.bbci.co.uk/news/rss.xml",
+      "F1.com": "https://www.formula1.com/en/latest/all.xml",
+      "Crash.net": "https://www.crash.net/rss/f1",
+      "9to5Mac": "https://9to5mac.com/feed/",
+      "Macrumors": "https://feeds.macrumors.com/MacRumors-All",
+      "NASA": "https://www.nasa.gov/rss/dyn/breaking_news.rss"
+    };
+
+    const FALLBACK_POSTS = [
+      { id: "fb-1", cluster: "bbc-world", topic: "News", source: "BBC", title: "Live feed fallback active — showing cached headlines", summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.", url: "https://www.bbc.com/news", age: "now", image: "", imageAlt: "" },
+      { id: "fb-2", cluster: "f1-tech", topic: "Formula 1", source: "F1.com", title: "Formula 1 technical & paddock updates", summary: "Open F1.com for the latest official race and regulation reports.", url: "https://www.formula1.com/", age: "now", image: "", imageAlt: "" },
+      { id: "fb-3", cluster: "nasa-ops", topic: "Technology", source: "NASA", title: "NASA mission telemetry & breaking releases", summary: "Open NASA.gov for current flight and science dispatches.", url: "https://www.nasa.gov/", age: "now", image: "", imageAlt: "" }
     ];
 
     const FALLBACK_TIMEZONES = [
@@ -469,7 +460,82 @@
       return FALLBACK_TIMEZONES;
     }
 
+    function extractImageFromItem(item) {
+      const candidates = [
+        item.enclosure?.link,
+        item.thumbnail,
+        item.enclosure?.url
+      ].filter(Boolean);
+
+      for (const url of candidates) {
+        if (/^https?:\/\//i.test(url)) return url;
+      }
+
+      const html = item.content || item.description || "";
+      const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+      if (match && /^https?:\/\//i.test(match[1])) return match[1];
+      return "";
+    }
+
+    async function fetchLivePosts() {
+      const results = [];
+      const entries = Object.entries(FEED_SOURCES);
+
+      await Promise.all(entries.map(async ([source, rssUrl]) => {
+        try {
+          const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+          const res = await fetch(api);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status !== "ok" || !Array.isArray(data.items)) return;
+
+          const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
+          for (const item of data.items.slice(0, 8)) {
+            const title = (item.title || "").trim();
+            if (!title) continue;
+            const cluster = title
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, " ")
+              .trim()
+              .split(" ")
+              .slice(0, 4)
+              .join("-");
+            const summary = (item.description || "")
+              .replace(/<[^>]+>/g, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 200);
+            const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+
+            results.push({
+              id: item.guid || item.link || `${source}-${title}`,
+              cluster,
+              topic,
+              source,
+              title,
+              summary,
+              url: item.link || "#",
+              age: Number.isFinite(pubMs)
+                ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : "",
+              pubMs: Number.isFinite(pubMs) ? pubMs : 0,
+              image: extractImageFromItem(item),
+              imageAlt: title
+            });
+          }
+        } catch {
+          // Ignore per-feed CORS/rate-limit errors so other feeds still load
+        }
+      }));
+
+      results.sort((a, b) => (b.pubMs || 0) - (a.pubMs || 0));
+      return results;
+    }
+
     let state = loadState();
+    let posts = FALLBACK_POSTS;
+    let isLoadingFeeds = false;
+    let lastFeedError = "";
     let observer = null;
     let seenInViewport = new Set();
     let renderGeneration = 0;
@@ -542,7 +608,7 @@
       const end = parseHHMM(endStr);
       if (start === end) return true;
       if (start < end) return nowMin >= start && nowMin < end;
-      return nowMin >= start || nowMin < end; // overnight window e.g. 23:00 - 07:00
+      return nowMin >= start || nowMin < end;
     }
 
     function getActiveRefreshRule() {
@@ -588,7 +654,7 @@
         allowedTopics = new Set(state.selectedTopics);
       }
 
-      const filtered = SAMPLE_POSTS.filter(p => {
+      const filtered = posts.filter(p => {
         if (!allowedTopics.has(p.topic)) return false;
         if (isPostBlocked(p)) return false;
         if (q) {
@@ -615,9 +681,22 @@
       return { visible, collapsed, readHiddenCount };
     }
 
-    function triggerRefresh(reason = "Manual") {
+    async function triggerRefresh(reason = "Manual") {
+      if (isLoadingFeeds) return;
+      isLoadingFeeds = true;
+      lastFeedError = "";
+      updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
+
+      const live = await fetchLivePosts();
+      if (live.length > 0) {
+        posts = live;
+      } else {
+        lastFeedError = "Live RSS feeds unavailable (fallback shown)";
+      }
+
       state.lastRefreshedAt = Date.now();
       state.refreshCount = (state.refreshCount || 0) + 1;
+      isLoadingFeeds = false;
       saveState();
       render();
       showToast(`${reason} refresh complete`);
@@ -628,15 +707,16 @@
       document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
       document.getElementById("toggleHideRead").textContent = `Hide Read: ${state.hideRead ? "On" : "Off"}`;
       document.getElementById("toggleHideRead").classList.toggle("primary", state.hideRead);
+      document.getElementById("toggleHideMedia").textContent = `Hide Media: ${state.hideMedia ? "On" : "Off"}`;
+      document.getElementById("toggleHideMedia").classList.toggle("primary", state.hideMedia);
       document.getElementById("searchInput").value = state.search;
 
-      // Sidebar topics
       const topicNav = document.getElementById("topicNav");
       topicNav.innerHTML = "";
       Object.keys(state.topics).forEach(topic => {
         const btn = document.createElement("button");
         btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
-        const count = SAMPLE_POSTS.filter(p =>
+        const count = posts.filter(p =>
           p.topic === topic &&
           !isPostBlocked(p) &&
           (!state.hideRead || !state.readIds.includes(p.id))
@@ -659,11 +739,10 @@
       });
 
       const mutedCount = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
-      document.getElementById("countAll").textContent = SAMPLE_POSTS.filter(p => !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
+      document.getElementById("countAll").textContent = posts.filter(p => !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
       document.getElementById("countSelected").textContent = state.selectedTopics.length;
       document.getElementById("countMuted").textContent = mutedCount;
 
-      // Selection chips
       const chipsEl = document.getElementById("selectionChips");
       if (state.view === "selection") {
         chipsEl.style.display = "flex";
@@ -730,19 +809,22 @@
       const remMin = Math.floor(remainingMs / 60000);
       const remSec = Math.floor((remainingMs % 60000) / 1000);
 
-      const autoText = state.settings.autoRefreshEnabled
-        ? `Auto-refresh: ${rule.label} · every ${rule.minutes}m (next in ${remMin}m ${String(remSec).padStart(2, "0")}s)`
-        : "Auto-refresh: Off";
+      const autoText = isLoadingFeeds
+        ? "Refreshing RSS feeds..."
+        : state.settings.autoRefreshEnabled
+          ? `Auto-refresh: ${rule.label} · every ${rule.minutes}m (next in ${remMin}m ${String(remSec).padStart(2, "0")}s)`
+          : "Auto-refresh: Off";
       const readText = `Read: ${state.readIds.length}${state.hideRead ? ` (${readHiddenCount} hidden)` : ""}`;
-      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}`;
+      const errText = lastFeedError ? ` · ${lastFeedError}` : "";
+      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}${errText}`;
       document.getElementById("railScheduleSummary").textContent = state.settings.autoRefreshEnabled
         ? `Active rule: ${rule.label} (${rule.minutes} min). Default: ${state.settings.defaultIntervalMinutes} min.`
         : "Auto-refresh is disabled in Settings.";
     }
 
-    function renderTimeline(posts) {
+    function renderTimeline(visiblePosts) {
       const container = document.getElementById("timelineView");
-      if (!posts.length) {
+      if (!visiblePosts.length) {
         const msg = state.hideRead && state.readIds.length
           ? `All matching posts are marked read. Toggle "Hide Read: Off" or click "Reset Read" to show them.`
           : "No posts match your current filters.";
@@ -750,19 +832,20 @@
         return;
       }
 
-      container.innerHTML = posts.map(p => {
+      container.innerHTML = visiblePosts.map(p => {
         const isRead = state.readIds.includes(p.id);
+        const showMedia = !state.hideMedia && Boolean(p.image);
         return `
           <article class="post ${isRead ? "is-read" : ""}" data-id="${escapeHtml(p.id)}">
             <div class="post-meta">
               <span class="source-name">${escapeHtml(p.source)}</span>
               <span class="topic-tag">${escapeHtml(p.topic)}</span>
-              <span>${escapeHtml(p.age)}</span>
+              ${p.age ? `<span>${escapeHtml(p.age)}</span>` : ""}
               ${isRead ? `<span>• Read</span>` : ""}
             </div>
             <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>
-            <p class="post-summary">${escapeHtml(p.summary)}</p>
-            ${p.image ? `
+            ${p.summary ? `<p class="post-summary">${escapeHtml(p.summary)}</p>` : ""}
+            ${showMedia ? `
               <a class="post-media" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">
                 <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt || p.title)}" loading="lazy" onerror="this.closest('.post-media').style.display='none'" />
               </a>
@@ -794,7 +877,7 @@
 
       container.querySelectorAll('[data-action="share"]').forEach(btn => {
         btn.onclick = async () => {
-          const post = posts.find(x => x.id === btn.dataset.id);
+          const post = visiblePosts.find(x => x.id === btn.dataset.id);
           if (!post) return;
           if (navigator.share) {
             try { await navigator.share({ title: post.title, url: post.url }); return; } catch {}
@@ -831,11 +914,11 @@
       seenInViewport = new Set();
       const gen = ++renderGeneration;
       const startTime = Date.now();
+      const topbarHeight = document.querySelector(".topbar")?.getBoundingClientRect().height || 80;
 
       observer = new IntersectionObserver(entries => {
         if (gen !== renderGeneration) return;
-        // Ignore initial mount callbacks before the user has actually scrolled
-        if (Date.now() - startTime < 600) {
+        if (Date.now() - startTime < 1200) {
           entries.forEach(entry => {
             if (entry.isIntersecting) seenInViewport.add(entry.target.dataset.id);
           });
@@ -846,7 +929,7 @@
           const id = entry.target.dataset.id;
           if (entry.isIntersecting) {
             seenInViewport.add(id);
-          } else if (seenInViewport.has(id) && entry.boundingClientRect.bottom < 0) {
+          } else if (seenInViewport.has(id) && entry.boundingClientRect.bottom <= topbarHeight) {
             if (!state.readIds.includes(id)) {
               state.readIds.push(id);
               entry.target.classList.add("is-read");
@@ -1162,6 +1245,20 @@
     }
 
     document.getElementById("refreshNowBtn").onclick = () => triggerRefresh("Manual");
+    document.getElementById("toggleHideMedia").onclick = () => {
+      state.hideMedia = !state.hideMedia;
+      saveState();
+      render();
+    };
+    document.getElementById("markAllReadBtn").onclick = () => {
+      const { visible } = getCuratedPosts();
+      const set = new Set(state.readIds);
+      visible.forEach(p => set.add(p.id));
+      state.readIds = Array.from(set);
+      saveState();
+      showToast("Marked visible posts as read");
+      render();
+    };
     document.getElementById("toggleTheme").onclick = () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
       saveState();
@@ -1184,7 +1281,6 @@
       render();
     };
 
-    // Auto-refresh scheduler tick (every 1s for accurate countdown & window checks)
     setInterval(() => {
       const rule = getActiveRefreshRule();
       const intervalMs = rule.minutes * 60 * 1000;
@@ -1196,6 +1292,7 @@
     }, 1000);
 
     render();
+    triggerRefresh("Initial");
   </script>
 </body>
 </html>
