@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pulse</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react" src="./PulseApp.jsx"></script>
+    <script type="text/babel" data-presets="react">
+      const rootEl = document.getElementById("root");
+      const AppComponent = window.PulseApp || (typeof PulseApp !== "undefined" ? PulseApp : null);
+      if (AppComponent) {
+        ReactDOM.createRoot(rootEl).render(<AppComponent />);
+      } else {
+        rootEl.innerHTML = "<p style='padding:24px;font-family:sans-serif'>Export or attach PulseApp to window.PulseApp in PulseApp.jsx.</p>";
+      }
+    </script>
+  </body>
+</html>
