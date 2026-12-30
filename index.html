@@ -27,7 +27,7 @@
       --chip-active: #0f172a;
       --chip-active-text: #ffffff;
       --danger: #b91c1c;
-      --read-opacity: 0.45;
+      --read-opacity: 0.42;
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     }
 
@@ -44,7 +44,7 @@
       --chip-active: #e7ecf3;
       --chip-active-text: #0b0e14;
       --danger: #f87171;
-      --read-opacity: 0.4;
+      --read-opacity: 0.38;
       --shadow: none;
     }
 
@@ -123,16 +123,21 @@
     .chip.active { background: var(--chip-active); color: var(--chip-active-text); border-color: var(--chip-active); font-weight: 600; }
 
     .timeline { display: flex; flex-direction: column; }
-    .post { background: var(--panel); border-bottom: 1px solid var(--border); padding: 14px 18px; transition: opacity 0.25s ease; }
-    .post.is-read { opacity: var(--read-opacity); }
+    .post {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      transition: opacity 0.25s ease, filter 0.25s ease;
+    }
+    .post.is-read { opacity: var(--read-opacity); filter: grayscale(0.65); }
     .post-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
     .source-name { font-weight: 700; color: var(--text); }
     .topic-tag { padding: 1px 7px; border-radius: 999px; background: var(--chip-bg); font-size: 11px; }
     .origin-badge { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 10.5px; font-weight: 700; }
-    .post-title { font-size: 15.5px; font-weight: 650; margin: 0 0 6px; display: block; }
+    .post-title { font-size: 15.5px; font-weight: 650; margin: 0 0 6px; display: block; cursor: pointer; }
     .post-title:hover { text-decoration: underline; }
     .post-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
-    .post-media { margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
+    .post-media { margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); display: block; }
     .post-media img { display: block; width: 100%; max-height: 280px; object-fit: cover; }
     .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .action-btn {
@@ -260,7 +265,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.1.0";
+    const BUILD_VERSION = "v4.2.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const SYNC_CHANNEL_NAME = "pulse_sync_v4";
@@ -272,6 +277,8 @@
       autoNightTheme: true,
       nightStart: "21:00",
       nightEnd: "07:00",
+      scrollMarkRead: true,
+      incognitoScheme: "pulse-incognito://",
       refreshWindows: [
         { id: "w-night", label: "Overnight", start: "23:00", end: "07:00", intervalMinutes: 60 }
       ]
@@ -461,9 +468,8 @@
     let posts = FALLBACK_POSTS;
     let isLoadingFeeds = false;
     let feedNote = "";
-    let observer = null;
     let seenInViewport = new Set();
-    let renderGeneration = 0;
+    let scrollReadyAt = Date.now() + 1200;
     const syncChannel = ("BroadcastChannel" in window) ? new BroadcastChannel(SYNC_CHANNEL_NAME) : null;
 
     function normalizeState(parsed) {
@@ -519,7 +525,7 @@
         if (!incoming) return;
         state = normalizeState(incoming);
         applyThemePolicy();
-        render();
+        render(false);
         showToast("Synced read status across tabs");
       };
     }
@@ -529,7 +535,7 @@
       try {
         state = normalizeState(JSON.parse(event.newValue));
         applyThemePolicy();
-        render();
+        render(false);
         showToast("Synced read status across browser windows");
       } catch {}
     });
@@ -540,6 +546,23 @@
       el.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function openInIncognitoAttempt(url, postId) {
+      if (postId && !state.readIds.includes(postId)) {
+        state.readIds.push(postId);
+        saveState();
+      }
+      const scheme = (state.settings.incognitoScheme || "pulse-incognito://").trim();
+      const target = `${scheme}${encodeURIComponent(url)}`;
+      // Attempt custom protocol handler (if installed on macOS), while also copying CLI fallback if needed
+      const iframe = document.createElement("iframe");
+      iframe.style.display = "none";
+      iframe.src = target;
+      document.body.appendChild(iframe);
+      setTimeout(() => iframe.remove(), 1200);
+      showToast("Triggered Incognito handler");
+      render(false);
     }
 
     function getTzClockParts(tz) {
@@ -644,11 +667,11 @@
       state.refreshCount = (state.refreshCount || 0) + 1;
       isLoadingFeeds = false;
       saveState();
-      render();
+      render(true);
       showToast(`${reason} refresh complete`);
     }
 
-    function render() {
+    function render(resetScrollTracking = true) {
       applyThemePolicy();
       document.documentElement.setAttribute("data-theme", state.theme);
       document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
@@ -666,7 +689,7 @@
         const { deduped } = getDeduplicatedPosts(new Set([topic]));
         const unreadCount = deduped.filter(p => !state.readIds.includes(p.id)).length;
         btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${unreadCount}</span>`;
-        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(false); render(); };
+        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(false); render(true); };
         topicNav.appendChild(btn);
       });
 
@@ -674,7 +697,7 @@
         const v = btn.dataset.view;
         const isAll = btn.dataset.topic === "__ALL__";
         btn.classList.toggle("active", (v === "timeline" && isAll && state.activeTopic === "__ALL__") || (v !== "timeline" && state.view === v));
-        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(false); render(); };
+        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(false); render(true); };
       });
 
       const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
@@ -694,7 +717,7 @@
           chip.textContent = topic;
           chip.onclick = () => {
             state.selectedTopics = active ? state.selectedTopics.filter(t => t !== topic) : [...state.selectedTopics, topic];
-            saveState(); render();
+            saveState(); render(true);
           };
           chipsEl.appendChild(chip);
         });
@@ -719,7 +742,7 @@
       document.getElementById("dedupStats").textContent = `${collapsed} duplicate post${collapsed === 1 ? "" : "s"} collapsed in current view`;
       updateStatusAndSchedule(readHiddenCount);
 
-      if (state.view === "timeline" || state.view === "selection") renderTimeline(visible);
+      if (state.view === "timeline" || state.view === "selection") renderTimeline(visible, resetScrollTracking);
       else if (state.view === "manage") renderManage();
       else if (state.view === "muted") renderMuted();
       else renderSettings();
@@ -745,7 +768,7 @@
         : "Auto-refresh is disabled in Settings.";
     }
 
-    function renderTimeline(visiblePosts) {
+    function renderTimeline(visiblePosts, resetScrollTracking = true) {
       const container = document.getElementById("timelineView");
       if (!visiblePosts.length) {
         const msg = state.hideRead && state.readIds.length
@@ -768,16 +791,17 @@
               ${pubText ? `<span>${escapeHtml(pubText)}</span>` : ""}
               ${isRead ? `<span>• Read</span>` : ""}
             </div>
-            <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>
+            <a class="post-title" href="${escapeHtml(p.url)}" data-open-incognito="1" data-id="${escapeHtml(p.id)}">${escapeHtml(p.title)}</a>
             ${p.summary ? `<p class="post-summary">${escapeHtml(p.summary)}</p>` : ""}
             ${showMedia ? `
-              <a class="post-media" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">
+              <a class="post-media" href="${escapeHtml(p.url)}" data-open-incognito="1" data-id="${escapeHtml(p.id)}">
                 <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt || p.title)}" loading="lazy" onerror="this.closest('.post-media').style.display='none'" />
               </a>
             ` : ""}
             <div class="post-actions">
+              <button class="action-btn" data-action="incognito" data-id="${escapeHtml(p.id)}">Open Incognito</button>
+              <button class="action-btn" data-action="copy-cli" data-id="${escapeHtml(p.id)}">Copy Incognito Cmd</button>
               <button class="action-btn" data-action="toggle-read" data-id="${escapeHtml(p.id)}">${isRead ? "Mark Unread" : "Mark Read"}</button>
-              <button class="action-btn" data-action="share" data-id="${escapeHtml(p.id)}">Share</button>
               <button class="action-btn" data-action="hide" data-id="${escapeHtml(p.id)}">Don't show items like this</button>
               <button class="action-btn" data-action="mute-source" data-source="${escapeHtml(p.source)}">Mute ${escapeHtml(p.source)}</button>
             </div>
@@ -785,28 +809,45 @@
         `;
       }).join("");
 
+      container.querySelectorAll('[data-open-incognito="1"]').forEach(link => {
+        link.onclick = e => {
+          e.preventDefault();
+          const post = visiblePosts.find(x => x.id === link.dataset.id);
+          if (!post) return;
+          openInIncognitoAttempt(post.url, post.id);
+        };
+      });
+
+      container.querySelectorAll('[data-action="incognito"]').forEach(btn => {
+        btn.onclick = () => {
+          const post = visiblePosts.find(x => x.id === btn.dataset.id);
+          if (!post) return;
+          openInIncognitoAttempt(post.url, post.id);
+        };
+      });
+
+      container.querySelectorAll('[data-action="copy-cli"]').forEach(btn => {
+        btn.onclick = async () => {
+          const post = visiblePosts.find(x => x.id === btn.dataset.id);
+          if (!post) return;
+          const cmd = `open -na "Google Chrome" --args --incognito "${post.url}"`;
+          await navigator.clipboard?.writeText(cmd);
+          showToast("Copied macOS Incognito command");
+        };
+      });
+
       container.querySelectorAll('[data-action="toggle-read"]').forEach(btn => {
         btn.onclick = () => {
           const id = btn.dataset.id;
           state.readIds = state.readIds.includes(id) ? state.readIds.filter(x => x !== id) : [...state.readIds, id];
-          saveState(); render();
-        };
-      });
-
-      container.querySelectorAll('[data-action="share"]').forEach(btn => {
-        btn.onclick = async () => {
-          const post = visiblePosts.find(x => x.id === btn.dataset.id);
-          if (!post) return;
-          if (navigator.share) { try { await navigator.share({ title: post.title, url: post.url }); return; } catch {} }
-          await navigator.clipboard?.writeText(post.url);
-          showToast("Link copied to clipboard");
+          saveState(); render(false);
         };
       });
 
       container.querySelectorAll('[data-action="hide"]').forEach(btn => {
         btn.onclick = () => {
           if (!state.hiddenIds.includes(btn.dataset.id)) state.hiddenIds.push(btn.dataset.id);
-          saveState(); showToast("Hidden from timeline"); render();
+          saveState(); showToast("Hidden from timeline"); render(true);
         };
       });
 
@@ -814,41 +855,66 @@
         btn.onclick = () => {
           const src = btn.dataset.source;
           if (!state.mutedSources.includes(src)) state.mutedSources.push(src);
-          saveState(); showToast(`Muted ${src}`); render();
+          saveState(); showToast(`Muted ${src}`); render(true);
         };
       });
 
-      setupScrollToRead();
+      if (resetScrollTracking) {
+        seenInViewport = new Set();
+        scrollReadyAt = Date.now() + 1000;
+      }
+      evaluateScrolledPastPosts();
     }
 
-    function setupScrollToRead() {
-      if (observer) observer.disconnect();
-      seenInViewport = new Set();
-      const gen = ++renderGeneration;
-      const startTime = Date.now();
-      const topbarHeight = document.querySelector(".topbar")?.getBoundingClientRect().height || 80;
+    function evaluateScrolledPastPosts() {
+      if (!state.settings.scrollMarkRead) return;
+      if (state.view !== "timeline" && state.view !== "selection") return;
+      if (Date.now() < scrollReadyAt) return;
 
-      observer = new IntersectionObserver(entries => {
-        if (gen !== renderGeneration) return;
-        if (Date.now() - startTime < 1200) {
-          entries.forEach(entry => { if (entry.isIntersecting) seenInViewport.add(entry.target.dataset.id); });
-          return;
+      const topbarBottom = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      let changed = false;
+
+      document.querySelectorAll(".post").forEach(el => {
+        const id = el.dataset.id;
+        if (!id) return;
+        const rect = el.getBoundingClientRect();
+        const isVisible = rect.bottom > topbarBottom && rect.top < vh;
+        if (isVisible) seenInViewport.add(id);
+
+        if (seenInViewport.has(id) && rect.bottom <= topbarBottom && !state.readIds.includes(id)) {
+          state.readIds.push(id);
+          el.classList.add("is-read");
+          const badge = el.querySelector(".post-meta");
+          if (badge && !badge.textContent.includes("• Read")) {
+            const span = document.createElement("span");
+            span.textContent = "• Read";
+            badge.appendChild(span);
+          }
+          const toggleBtn = el.querySelector('[data-action="toggle-read"]');
+          if (toggleBtn) toggleBtn.textContent = "Mark Unread";
+          changed = true;
         }
-        let changed = false;
-        entries.forEach(entry => {
-          const id = entry.target.dataset.id;
-          if (entry.isIntersecting) seenInViewport.add(id);
-          else if (seenInViewport.has(id) && entry.boundingClientRect.bottom <= topbarHeight && !state.readIds.includes(id)) {
-            state.readIds.push(id);
-            entry.target.classList.add("is-read");
-            changed = true;
+      });
+
+      if (changed) {
+        saveState();
+        updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
+        const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+        const selectedUnread = getDeduplicatedPosts(new Set(state.selectedTopics)).deduped.filter(p => !state.readIds.includes(p.id)).length;
+        document.getElementById("countAll").textContent = allUnread;
+        document.getElementById("countSelected").textContent = selectedUnread;
+        Object.keys(state.topics).forEach((topic, idx) => {
+          const pill = document.querySelectorAll("#topicNav .count-pill")[idx];
+          if (pill) {
+            const { deduped } = getDeduplicatedPosts(new Set([topic]));
+            pill.textContent = deduped.filter(p => !state.readIds.includes(p.id)).length;
           }
         });
-        if (changed) { saveState(); render(); }
-      }, { threshold: 0.15 });
-
-      document.querySelectorAll(".post").forEach(el => observer.observe(el));
+      }
     }
+
+    window.addEventListener("scroll", evaluateScrolledPastPosts, { passive: true });
 
     function renderSettings() {
       const container = document.getElementById("settingsView");
@@ -863,7 +929,7 @@
 
       container.innerHTML = `
         <div class="card">
-          <h3>Timezone &amp; Auto-Refresh</h3>
+          <h3>Timezone, Theme &amp; Scroll Behavior</h3>
           <div class="field-grid">
             <label class="field-label">Timezone<select class="select-input" id="tzSelect">${tzOptions}</select></label>
             <label class="field-label">Default Interval (minutes)<input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" /></label>
@@ -871,6 +937,9 @@
           <div class="row-form">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
               <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view
             </label>
           </div>
           <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
@@ -884,8 +953,13 @@
               <input type="checkbox" id="autoNightThemeCheckbox" ${s.autoNightTheme ? "checked" : ""} /> Switch to dark mode automatically during local nighttime hours
             </label>
             ${state.manualThemeOverride ? `<button class="btn" id="clearThemeOverrideBtn">Resume Auto Theme</button>` : ""}
-            <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
           </div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+          <h3>Incognito Handler Scheme</h3>
+          <div class="field-grid">
+            <label class="field-label">Custom URL Scheme<input class="text-input" id="incognitoSchemeInput" value="${escapeHtml(s.incognitoScheme || "pulse-incognito://")}" /></label>
+          </div>
+          <div class="row-form"><button class="btn primary" id="saveSettingsBtn">Save Settings</button></div>
         </div>
         <div class="card">
           <h3>Time-of-Day Refresh Windows</h3>
@@ -914,19 +988,21 @@
         state.settings.timezone = document.getElementById("tzSelect").value;
         state.settings.defaultIntervalMinutes = Math.max(1, Number(document.getElementById("defaultIntervalInput").value) || 15);
         state.settings.autoRefreshEnabled = document.getElementById("autoRefreshCheckbox").checked;
+        state.settings.scrollMarkRead = document.getElementById("scrollMarkReadCheckbox").checked;
         state.settings.nightStart = document.getElementById("nightStartInput").value || "21:00";
         state.settings.nightEnd = document.getElementById("nightEndInput").value || "07:00";
         state.settings.autoNightTheme = document.getElementById("autoNightThemeCheckbox").checked;
+        state.settings.incognitoScheme = document.getElementById("incognitoSchemeInput").value.trim() || "pulse-incognito://";
         if (state.settings.autoNightTheme) state.manualThemeOverride = null;
         posts = posts.map(p => ({ ...p, publishedLabel: formatPublishedDateTime(p.pubMs, state.settings.timezone) }));
-        saveState(); showToast("Settings saved"); render();
+        saveState(); showToast("Settings saved"); render(true);
       };
       const clearOverrideBtn = document.getElementById("clearThemeOverrideBtn");
       if (clearOverrideBtn) {
         clearOverrideBtn.onclick = () => {
           state.manualThemeOverride = null;
           state.settings.autoNightTheme = true;
-          saveState(); showToast("Auto nighttime theme restored"); render();
+          saveState(); showToast("Auto nighttime theme restored"); render(false);
         };
       }
       document.getElementById("addWindowBtn").onclick = () => {
@@ -937,12 +1013,12 @@
           end: document.getElementById("winEnd").value || "07:00",
           intervalMinutes: Math.max(1, Number(document.getElementById("winInterval").value) || 60)
         });
-        saveState(); showToast("Added refresh window"); render();
+        saveState(); showToast("Added refresh window"); render(false);
       };
       container.querySelectorAll("[data-remove-window]").forEach(btn => {
         btn.onclick = () => {
           state.settings.refreshWindows = state.settings.refreshWindows.filter(w => w.id !== btn.dataset.removeWindow);
-          saveState(); render();
+          saveState(); render(false);
         };
       });
     }
@@ -989,7 +1065,7 @@
         if (!name || state.topics[name]) return;
         state.topics[name] = [];
         state.selectedTopics.push(name);
-        saveState(); showToast(`Added topic ${name}`); render();
+        saveState(); showToast(`Added topic ${name}`); render(false);
       };
       container.querySelectorAll("[data-remove-topic]").forEach(btn => {
         btn.onclick = () => {
@@ -997,7 +1073,7 @@
           delete state.topics[t];
           state.selectedTopics = state.selectedTopics.filter(x => x !== t);
           if (state.activeTopic === t) state.activeTopic = "__ALL__";
-          saveState(); render();
+          saveState(); render(true);
         };
       });
       container.querySelectorAll("[data-add-source]").forEach(btn => {
@@ -1006,14 +1082,14 @@
           const val = container.querySelector(`[data-source-input="${CSS.escape(topic)}"]`)?.value.trim();
           if (!val) return;
           if (!state.topics[topic].includes(val)) state.topics[topic].push(val);
-          saveState(); showToast(`Following ${val}`); render();
+          saveState(); showToast(`Following ${val}`); render(false);
         };
       });
       container.querySelectorAll("[data-remove-source]").forEach(btn => {
         btn.onclick = () => {
           const [topic, src] = btn.dataset.removeSource.split("::");
           state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
-          saveState(); render();
+          saveState(); render(false);
         };
       });
       document.getElementById("exportJsonBtn").onclick = () => {
@@ -1029,7 +1105,7 @@
         if (!file) return;
         try {
           state = normalizeState(JSON.parse(await file.text()));
-          saveState(); showToast("Imported configuration"); render();
+          saveState(); showToast("Imported configuration"); render(true);
         } catch { showToast("Invalid JSON file"); }
       };
     }
@@ -1060,15 +1136,15 @@
       document.getElementById("addMuteKwBtn").onclick = () => {
         const kw = document.getElementById("muteKwInput").value.trim();
         if (!kw || state.mutedKeywords.includes(kw)) return;
-        state.mutedKeywords.push(kw); saveState(); render();
+        state.mutedKeywords.push(kw); saveState(); render(false);
       };
       container.querySelectorAll("[data-unmute-kw]").forEach(btn => {
-        btn.onclick = () => { state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw); saveState(); render(); };
+        btn.onclick = () => { state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw); saveState(); render(false); };
       });
       container.querySelectorAll("[data-unmute-src]").forEach(btn => {
-        btn.onclick = () => { state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc); saveState(); render(); };
+        btn.onclick = () => { state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc); saveState(); render(false); };
       });
-      document.getElementById("clearHiddenBtn").onclick = () => { state.hiddenIds = []; saveState(); render(); };
+      document.getElementById("clearHiddenBtn").onclick = () => { state.hiddenIds = []; saveState(); render(false); };
     }
 
     function renderSuggested() {
@@ -1088,7 +1164,7 @@
           const t = btn.dataset.followTopic, s = btn.dataset.followSource;
           if (!state.topics[t]) state.topics[t] = [];
           if (!state.topics[t].includes(s)) state.topics[t].push(s);
-          saveState(); showToast(`Followed ${s}`); render();
+          saveState(); showToast(`Followed ${s}`); render(false);
         };
       });
     }
@@ -1098,22 +1174,22 @@
     }
 
     document.getElementById("refreshNowBtn").onclick = () => triggerRefresh("Manual");
-    document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(); render(); };
+    document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(); render(false); };
     document.getElementById("markAllReadBtn").onclick = () => {
       const set = new Set(state.readIds);
       getCuratedPosts().visible.forEach(p => set.add(p.id));
       state.readIds = Array.from(set);
-      saveState(); showToast("Marked visible posts as read"); render();
+      saveState(); showToast("Marked visible posts as read"); render(false);
     };
     document.getElementById("toggleTheme").onclick = () => {
       const nextTheme = state.theme === "dark" ? "light" : "dark";
       state.manualThemeOverride = nextTheme;
       state.theme = nextTheme;
-      saveState(); render();
+      saveState(); render(false);
     };
-    document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(); render(); };
-    document.getElementById("resetRead").onclick = () => { state.readIds = []; saveState(); showToast("Read status reset"); render(); };
-    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(false); render(); };
+    document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(); render(true); };
+    document.getElementById("resetRead").onclick = () => { state.readIds = []; saveState(); showToast("Read status reset"); render(true); };
+    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(false); render(true); };
 
     let lastThemeCheck = state.theme;
     setInterval(() => {
@@ -1132,7 +1208,7 @@
       updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
     }, 1000);
 
-    render();
+    render(true);
     triggerRefresh("Initial");
   </script>
 </body>
