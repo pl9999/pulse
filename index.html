@@ -540,18 +540,18 @@
     </label>
     <label class="field-label">
       Feed URL
-      <input class="text-input" id="feedUrlInput" type="text" readonly />
+      <input class="text-input" id="feedUrlInput" type="url" placeholder="https://..." />
     </label>
     <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
       <button class="btn" id="feedPopoverCancel">Cancel</button>
-      <button class="btn primary" id="feedPopoverSave">Save Name</button>
+      <button class="btn primary" id="feedPopoverSave">Save</button>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.14.0";
+    const BUILD_VERSION = "v4.15.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const SYNC_CFG_KEY = "pulse_sync_v1";
@@ -559,6 +559,12 @@
     const SYNC_CHANNEL_NAME = "pulse_sync_v4";
     const BOTTOM_DWELL_MS = 1500;
     const DEFAULT_COL_WIDTHS = { sidebar: 270, timeline: 400 };
+    const DEFAULT_OPEN_SETTINGS_SECTIONS = [
+      "manage-topics",
+      "suggested-sources",
+      "appearance",
+      "timezone-reader"
+    ];
 
     const DEFAULT_SETTINGS = {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
@@ -570,6 +576,7 @@
       scrollMarkRead: true,
       fullTextExtraction: true,
       topicsSectionCollapsed: false,
+      openSettingsSections: [...DEFAULT_OPEN_SETTINGS_SECTIONS],
       incognitoScheme: "pulse-incognito://",
       refreshWindows: [
         { id: "w-night", label: "Overnight", start: "23:00", end: "07:00", intervalMinutes: 60 }
@@ -594,6 +601,7 @@
         "Formula 1": ["Crash.net", "F1.com"],
         "Technology": ["Elon Musk", "NASA", "9to5Mac", "Macrumors"]
       },
+      feedUrls: {},
       readIds: [],
       resetAt: 0,
       hiddenIds: [],
@@ -647,6 +655,10 @@
       "America/New_York", "America/Chicago", "America/Los_Angeles",
       "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"
     ];
+
+    function getActiveFeedSources() {
+      return { ...FEED_SOURCES, ...(state?.feedUrls || {}) };
+    }
 
     function getSyncConfig() {
       try {
@@ -959,9 +971,10 @@
 
     async function fetchLiveRssPosts() {
       const results = [];
-      const entries = Object.entries(FEED_SOURCES);
+      const entries = Object.entries(getActiveFeedSources());
 
       await Promise.all(entries.map(async ([source, rssUrl]) => {
+        if (!/^https?:\/\//i.test(rssUrl)) return;
         try {
           const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
           const res = await fetch(api);
@@ -1049,11 +1062,13 @@
     function normalizeState(parsed) {
       const mode = parsed?.settings?.appearanceMode || "auto";
       const cw = parsed?.colWidths || {};
+      const openSecs = parsed?.settings?.openSettingsSections;
       return {
         ...structuredClone(DEFAULT_STATE),
         ...(parsed || {}),
         view: parsed?.view === "manage" ? "settings" : (parsed?.view || "timeline"),
         topics: (parsed && parsed.topics) || structuredClone(DEFAULT_STATE.topics),
+        feedUrls: (parsed && parsed.feedUrls && typeof parsed.feedUrls === "object") ? { ...parsed.feedUrls } : {},
         collapsedTopics: Array.isArray(parsed?.collapsedTopics) ? parsed.collapsedTopics : [],
         colWidths: {
           sidebar: Math.max(180, Math.min(460, Number(cw.sidebar) || DEFAULT_COL_WIDTHS.sidebar)),
@@ -1069,6 +1084,7 @@
           ...((parsed && parsed.settings) || {}),
           appearanceMode: ["auto", "light", "dark"].includes(mode) ? mode : "auto",
           topicsSectionCollapsed: Boolean(parsed?.settings?.topicsSectionCollapsed),
+          openSettingsSections: Array.isArray(openSecs) ? openSecs : [...DEFAULT_OPEN_SETTINGS_SECTIONS],
           refreshWindows: Array.isArray(parsed?.settings?.refreshWindows)
             ? parsed.settings.refreshWindows
             : structuredClone(DEFAULT_SETTINGS.refreshWindows)
@@ -1320,7 +1336,8 @@
     }
 
     function getFeedUrlForSource(source) {
-      if (FEED_SOURCES[source]) return FEED_SOURCES[source];
+      const active = getActiveFeedSources();
+      if (active[source]) return active[source];
       const post = posts.find(p => p.source === source && /^https?:\/\//i.test(p.url));
       return post ? post.url : "https://x.com/";
     }
@@ -1371,26 +1388,54 @@
     document.getElementById("feedPopoverCancel").onclick = closeFeedPopover;
     document.getElementById("feedPopoverSave").onclick = () => {
       if (!activeFeedEdit) return;
-      const { topic, source } = activeFeedEdit;
+      const { source } = activeFeedEdit;
       const nextName = document.getElementById("feedNameInput").value.trim();
-      if (!nextName || nextName === source) { closeFeedPopover(); return; }
+      const nextUrl = document.getElementById("feedUrlInput").value.trim();
+      const prevUrl = getFeedUrlForSource(source);
 
-      if (FEED_SOURCES[source] && !FEED_SOURCES[nextName]) {
-        FEED_SOURCES[nextName] = FEED_SOURCES[source];
-        delete FEED_SOURCES[source];
+      if (!nextName) { showToast("Feed name cannot be empty"); return; }
+      if (nextUrl && !/^https?:\/\//i.test(nextUrl)) {
+        showToast("Feed URL must start with http:// or https://");
+        return;
       }
 
-      Object.keys(state.topics).forEach(t => {
-        state.topics[t] = state.topics[t].map(s => (s === source ? nextName : s));
-      });
-      state.mutedSources = state.mutedSources.map(s => (s === source ? nextName : s));
-      if (state.activeSource === source) state.activeSource = nextName;
-      posts = posts.map(p => (p.source === source ? { ...p, source: nextName } : p));
+      const nameChanged = nextName !== source;
+      const urlChanged = Boolean(nextUrl && nextUrl !== prevUrl);
+      if (!nameChanged && !urlChanged) { closeFeedPopover(); return; }
+
+      if (!state.feedUrls || typeof state.feedUrls !== "object") state.feedUrls = {};
+
+      if (nameChanged) {
+        if (FEED_SOURCES[source] && !FEED_SOURCES[nextName]) {
+          FEED_SOURCES[nextName] = FEED_SOURCES[source];
+          delete FEED_SOURCES[source];
+        }
+        if (state.feedUrls[source]) {
+          state.feedUrls[nextName] = state.feedUrls[source];
+          delete state.feedUrls[source];
+        }
+        Object.keys(state.topics).forEach(t => {
+          state.topics[t] = state.topics[t].map(s => (s === source ? nextName : s));
+        });
+        state.mutedSources = state.mutedSources.map(s => (s === source ? nextName : s));
+        if (state.activeSource === source) state.activeSource = nextName;
+        posts = posts.map(p => (p.source === source ? { ...p, source: nextName } : p));
+      }
+
+      if (nextUrl) {
+        state.feedUrls[nextName] = nextUrl;
+        FEED_SOURCES[nextName] = nextUrl;
+      }
 
       saveState(true, false);
       closeFeedPopover();
-      showToast(`Renamed feed to ${nextName}`);
       render(false);
+      if (urlChanged) {
+        showToast(`Saved ${nextName} — refreshing feed`);
+        triggerRefresh("Feed URL update");
+      } else {
+        showToast(`Renamed feed to ${nextName}`);
+      }
     };
 
     function setDrawerOpen(open) {
@@ -1971,6 +2016,9 @@
     function renderSettings() {
       const container = document.getElementById("settingsView");
       const s = state.settings;
+      const openSet = new Set(Array.isArray(s.openSettingsSections) ? s.openSettingsSections : DEFAULT_OPEN_SETTINGS_SECTIONS);
+      const isOpen = id => (openSet.has(id) ? "open" : "");
+
       const syncCfg = getSyncConfig();
       const tzOptions = getTimezones().map(tz => `<option value="${escapeHtml(tz)}" ${tz === s.timezone ? "selected" : ""}>${escapeHtml(tz)}</option>`).join("");
       const windowsHtml = (s.refreshWindows || []).map(w => `
@@ -2012,7 +2060,7 @@
         : "Never";
 
       container.innerHTML = `
-        <details class="card settings-section" open>
+        <details class="card settings-section" data-section-id="manage-topics" ${isOpen("manage-topics")}>
           <summary>Manage Topics &amp; Sources</summary>
           <div class="section-body">
             <div class="row-form" style="margin-top:0;">
@@ -2023,12 +2071,12 @@
           </div>
         </details>
 
-        <details class="card settings-section" open>
+        <details class="card settings-section" data-section-id="suggested-sources" ${isOpen("suggested-sources")}>
           <summary>Suggested Sources</summary>
           <div class="section-body">${suggestedHtml}</div>
         </details>
 
-        <details class="card settings-section" open>
+        <details class="card settings-section" data-section-id="appearance" ${isOpen("appearance")}>
           <summary>Appearance</summary>
           <div class="section-body">
             <div class="field-grid" style="margin-top:0;">
@@ -2046,7 +2094,7 @@
           </div>
         </details>
 
-        <details class="card settings-section" open>
+        <details class="card settings-section" data-section-id="timezone-reader" ${isOpen("timezone-reader")}>
           <summary>Timezone, Reader &amp; Scroll Behavior</summary>
           <div class="section-body">
             <div class="field-grid" style="margin-top:0;">
@@ -2071,7 +2119,7 @@
           </div>
         </details>
 
-        <details class="card settings-section">
+        <details class="card settings-section" data-section-id="refresh-windows" ${isOpen("refresh-windows")}>
           <summary>Time-of-Day Refresh Windows</summary>
           <div class="section-body">
             ${windowsHtml}
@@ -2085,7 +2133,7 @@
           </div>
         </details>
 
-        <details class="card settings-section">
+        <details class="card settings-section" data-section-id="cloud-sync" ${isOpen("cloud-sync")}>
           <summary>Cross-Device Read Sync (Apps Script)</summary>
           <div class="section-body">
             <div class="row-form" style="margin-top:0;">
@@ -2109,7 +2157,7 @@
           </div>
         </details>
 
-        <details class="card settings-section">
+        <details class="card settings-section" data-section-id="about-backup" ${isOpen("about-backup")}>
           <summary>About &amp; Backup</summary>
           <div class="section-body">
             <div class="kv-grid">
@@ -2127,6 +2175,17 @@
           </div>
         </details>
       `;
+
+      container.querySelectorAll("details.settings-section[data-section-id]").forEach(det => {
+        det.addEventListener("toggle", () => {
+          const id = det.dataset.sectionId;
+          const next = new Set(Array.isArray(state.settings.openSettingsSections) ? state.settings.openSettingsSections : []);
+          if (det.open) next.add(id);
+          else next.delete(id);
+          state.settings.openSettingsSections = Array.from(next);
+          saveState(false, false);
+        });
+      });
 
       document.getElementById("saveSyncBtn").onclick = async () => {
         setSyncConfig({
