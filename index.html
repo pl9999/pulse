@@ -29,6 +29,7 @@
       --danger: #b91c1c;
       --read-opacity: 0.42;
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --selected-bg: #eef5ff;
     }
 
     [data-theme="dark"] {
@@ -46,6 +47,7 @@
       --danger: #f87171;
       --read-opacity: 0.38;
       --shadow: none;
+      --selected-bg: #172338;
     }
 
     * { box-sizing: border-box; }
@@ -60,10 +62,11 @@
     a { color: inherit; text-decoration: none; }
     button, input, select { font: inherit; color: inherit; }
 
+    /* 3-column Reeder-style layout: Sidebar | Timeline | Reader Pane */
     .app {
       display: grid;
-      grid-template-columns: 240px minmax(0, 1fr) 310px;
-      max-width: 1360px;
+      grid-template-columns: 270px minmax(340px, 440px) minmax(0, 1fr);
+      max-width: 1600px;
       margin: 0 auto;
       min-height: 100vh;
     }
@@ -71,48 +74,71 @@
     .sidebar {
       border-right: 1px solid var(--border);
       background: var(--panel);
-      padding: 16px 12px;
+      padding: 14px 12px;
       position: sticky;
       top: 0;
       height: 100vh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
-    .brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; }
+    .brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; }
     .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
     .brand-badge { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); }
 
     .nav-group { display: flex; flex-direction: column; gap: 2px; }
-    .nav-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 10px 4px; }
+    .nav-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 8px; }
     .nav-btn {
       display: flex; align-items: center; justify-content: space-between; width: 100%;
-      padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
-      cursor: pointer; text-align: left; font-size: 14px;
+      padding: 7px 9px; border: 0; background: transparent; border-radius: 8px;
+      cursor: pointer; text-align: left; font-size: 13.5px; gap: 6px;
     }
     .nav-btn:hover { background: var(--panel-2); }
     .nav-btn.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
-    .count-pill { font-size: 11px; opacity: 0.75; }
+    .count-pill { font-size: 11px; opacity: 0.75; flex-shrink: 0; }
+
+    /* Nested sources under topics */
+    .topic-block { display: flex; flex-direction: column; gap: 2px; }
+    .topic-sources { display: flex; flex-direction: column; gap: 1px; padding-left: 14px; border-left: 1px solid var(--border); margin-left: 10px; margin-bottom: 4px; }
+    .source-btn {
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      padding: 4px 8px; border: 0; background: transparent; border-radius: 6px;
+      cursor: pointer; text-align: left; font-size: 12.5px; color: var(--muted); gap: 6px;
+    }
+    .source-btn:hover { background: var(--panel-2); color: var(--text); }
+    .source-btn.active { background: var(--chip-active); color: var(--chip-active-text); font-weight: 600; }
+
+    .sidebar-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-card h3 { margin: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .sidebar-card p { margin: 0; font-size: 12px; color: var(--muted); }
 
     .main { border-right: 1px solid var(--border); background: var(--bg); min-width: 0; }
 
     .topbar {
       position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
-      background: color-mix(in srgb, var(--panel) 90%, transparent);
-      border-bottom: 1px solid var(--border); padding: 12px 16px;
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      border-bottom: 1px solid var(--border); padding: 12px 14px;
       display: flex; flex-direction: column; gap: 8px;
     }
     .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .topbar-title { font-size: 17px; font-weight: 700; margin: 0; }
-    .status-line { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
-    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .topbar-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .status-line { font-size: 11.5px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+    .toolbar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 
     .btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-      border-radius: 8px; border: 1px solid var(--border); background: var(--panel);
-      cursor: pointer; font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
+      border-radius: 7px; border: 1px solid var(--border); background: var(--panel);
+      cursor: pointer; font-size: 12px; font-weight: 500;
     }
     .btn:hover { background: var(--panel-2); }
     .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
@@ -126,37 +152,75 @@
     .post {
       background: var(--panel);
       border-bottom: 1px solid var(--border);
-      padding: 14px 18px;
-      transition: opacity 0.25s ease, filter 0.25s ease;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: opacity 0.25s ease, filter 0.25s ease, background 0.15s ease;
     }
+    .post:hover { background: var(--panel-2); }
+    .post.is-selected { background: var(--selected-bg); border-left: 3px solid var(--accent); padding-left: 11px; }
     .post.is-read { opacity: var(--read-opacity); filter: grayscale(0.65); }
-    .post-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+    .post-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; flex-wrap: wrap; }
     .source-name { font-weight: 700; color: var(--text); }
-    .topic-tag { padding: 1px 7px; border-radius: 999px; background: var(--chip-bg); font-size: 11px; }
-    .origin-badge { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 10.5px; font-weight: 700; }
-    .post-title { font-size: 15.5px; font-weight: 650; margin: 0 0 6px; display: block; cursor: pointer; }
-    .post-title:hover { text-decoration: underline; }
-    .post-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
-    .post-media { margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); display: block; }
-    .post-media img { display: block; width: 100%; max-height: 280px; object-fit: cover; }
-    .post-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .action-btn {
-      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
-      border-radius: 6px; border: 1px solid var(--border); background: transparent;
-      font-size: 12px; cursor: pointer; color: var(--muted);
-    }
-    .action-btn:hover { background: var(--panel-2); color: var(--text); }
+    .topic-tag { padding: 1px 6px; border-radius: 999px; background: var(--chip-bg); font-size: 10.5px; }
+    .origin-badge { padding: 1px 5px; border-radius: 5px; border: 1px solid var(--border); font-size: 10px; font-weight: 700; }
+    .post-title { font-size: 14.5px; font-weight: 650; margin: 0 0 4px; display: block; color: var(--text); }
+    .post-summary { margin: 0; font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .post-thumb { margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
+    .post-thumb img { display: block; width: 100%; max-height: 150px; object-fit: cover; }
 
-    .rail { padding: 16px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    /* Right column: Reeder-style Reading Pane */
+    .reader {
+      background: var(--panel);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .reader-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .reader-article {
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 32px 64px;
+    }
+    .reader-meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
+    .reader-title { font-size: 26px; font-weight: 750; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 18px; }
+    .reader-hero { margin: 0 0 22px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
+    .reader-hero img { display: block; width: 100%; max-height: 380px; object-fit: cover; }
+    .reader-body { font-size: 16.5px; line-height: 1.7; color: var(--text); word-wrap: break-word; }
+    .reader-body p { margin: 0 0 16px; }
+    .reader-body img { max-width: 100%; height: auto; border-radius: 10px; margin: 12px 0; }
+    .reader-body a { color: #2563eb; text-decoration: underline; }
+    [data-theme="dark"] .reader-body a { color: #60a5fa; }
+    .reader-empty {
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; padding: 40px; text-align: center; color: var(--muted); font-size: 14px;
+    }
+
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
     .card h3 { margin: 0 0 8px; font-size: 14px; }
-    .search-input, .text-input, .select-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-size: 13px; }
-    .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
+    .search-input, .text-input, .select-input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); font-size: 12.5px; }
+    .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; flex-wrap: wrap; }
     .list-row:last-child { border-bottom: 0; }
     .kv-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
     .kv-key { color: var(--muted); }
 
-    .section-grid { padding: 16px; display: grid; gap: 14px; }
+    .section-grid { padding: 14px; display: grid; gap: 14px; }
     .row-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
     .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
     .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -168,9 +232,9 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
-    @media (max-width: 1024px) {
-      .app { grid-template-columns: 210px minmax(0, 1fr); }
-      .rail { display: none; }
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 240px minmax(0, 1fr); }
+      .reader { display: none; }
     }
     @media (max-width: 720px) {
       .app { grid-template-columns: 1fr; }
@@ -189,6 +253,11 @@
           <span>Pulse</span>
         </div>
         <span class="brand-badge">No Ads</span>
+      </div>
+
+      <div class="sidebar-card">
+        <h3>Search Timeline</h3>
+        <input class="search-input" id="searchInput" type="search" placeholder="Filter headlines or sources..." />
       </div>
 
       <div class="nav-group">
@@ -214,8 +283,23 @@
       </div>
 
       <div class="nav-group">
-        <div class="nav-label">By Topic</div>
+        <div class="nav-label">Topics &amp; Sources</div>
         <div id="topicNav"></div>
+      </div>
+
+      <div class="sidebar-card">
+        <h3>Auto-Refresh Schedule</h3>
+        <p id="railScheduleSummary"></p>
+      </div>
+
+      <div class="sidebar-card">
+        <h3>Deduplication</h3>
+        <p id="dedupStats">0 duplicates collapsed</p>
+      </div>
+
+      <div class="sidebar-card">
+        <h3>Suggested Sources</h3>
+        <div id="suggestedList"></div>
       </div>
     </aside>
 
@@ -242,33 +326,19 @@
       <section class="section-grid" id="settingsView" style="display:none;"></section>
     </main>
 
-    <aside class="rail">
-      <div class="card">
-        <h3>Search Timeline</h3>
-        <input class="search-input" id="searchInput" type="search" placeholder="Filter headlines or sources..." />
-      </div>
-      <div class="card">
-        <h3>Auto-Refresh Schedule</h3>
-        <p style="margin:0;font-size:13px;color:var(--muted);" id="railScheduleSummary"></p>
-      </div>
-      <div class="card">
-        <h3>Deduplication</h3>
-        <p style="margin:0;font-size:13px;color:var(--muted);" id="dedupStats">0 duplicates collapsed</p>
-      </div>
-      <div class="card">
-        <h3>Suggested Sources</h3>
-        <div id="suggestedList"></div>
-      </div>
+    <aside class="reader" id="readerPane">
+      <div class="reader-empty">Select a post from the timeline to read it here.</div>
     </aside>
   </div>
 
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.2.0";
+    const BUILD_VERSION = "v4.3.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const SYNC_CHANNEL_NAME = "pulse_sync_v4";
+    const BOTTOM_DWELL_MS = 1500;
 
     const DEFAULT_SETTINGS = {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
@@ -289,6 +359,8 @@
       manualThemeOverride: null,
       view: "timeline",
       activeTopic: "__ALL__",
+      activeSource: null,
+      selectedPostId: null,
       selectedTopics: ["News", "Finance", "Formula 1", "Technology"],
       hideRead: false,
       hideMedia: false,
@@ -337,6 +409,7 @@
         origin: "RSS",
         title: "Live feed fallback active — showing cached headlines",
         summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.",
+        contentHtml: "<p>Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.</p>",
         url: "https://www.bbc.com/news",
         publishedLabel: "",
         pubMs: 0,
@@ -380,6 +453,30 @@
       }
     }
 
+    function sanitizeHtml(rawHtml) {
+      const doc = new DOMParser().parseFromString(String(rawHtml || ""), "text/html");
+      doc.querySelectorAll("script, style, iframe, object, embed, form, input, button").forEach(el => el.remove());
+      doc.querySelectorAll("*").forEach(el => {
+        Array.from(el.attributes).forEach(attr => {
+          const name = attr.name.toLowerCase();
+          if (name.startsWith("on") || name === "style") el.removeAttribute(attr.name);
+        });
+        if (el.tagName === "A") {
+          const href = el.getAttribute("href") || "";
+          if (!/^https?:\/\//i.test(href)) el.removeAttribute("href");
+          else {
+            el.setAttribute("target", "_blank");
+            el.setAttribute("rel", "noopener noreferrer");
+          }
+        }
+        if (el.tagName === "IMG") {
+          const src = el.getAttribute("src") || "";
+          if (!/^https?:\/\//i.test(src)) el.remove();
+        }
+      });
+      return doc.body.innerHTML;
+    }
+
     function extractImageFromItem(item) {
       const candidates = [item.enclosure?.link, item.thumbnail, item.enclosure?.url].filter(Boolean);
       for (const url of candidates) {
@@ -408,7 +505,8 @@
             const title = (item.title || "").trim();
             if (!title) continue;
             const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
-            const summary = (item.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+            const rawContent = item.content || item.description || "";
+            const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
             const validMs = Number.isFinite(pubMs) ? pubMs : 0;
             results.push({
@@ -419,6 +517,7 @@
               origin: "RSS",
               title,
               summary,
+              contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
               url: item.link || "#",
               publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
               pubMs: validMs,
@@ -444,6 +543,7 @@
             const topic = item.topic || Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
             const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+            const text = String(item.summary || "").trim();
             return {
               id: item.id || item.url || `x-${source}-${idx}`,
               cluster: (item.cluster || item.title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-"),
@@ -451,7 +551,8 @@
               source,
               origin: "X",
               title: String(item.title).trim(),
-              summary: String(item.summary || "").trim().slice(0, 200),
+              summary: text.slice(0, 240),
+              contentHtml: `<p>${escapeHtml(text || item.title)}</p>`,
               url: item.url || "https://x.com/",
               publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
               pubMs: validMs,
@@ -470,6 +571,7 @@
     let feedNote = "";
     let seenInViewport = new Set();
     let scrollReadyAt = Date.now() + 1200;
+    let bottomReadTimer = null;
     const syncChannel = ("BroadcastChannel" in window) ? new BroadcastChannel(SYNC_CHANNEL_NAME) : null;
 
     function normalizeState(parsed) {
@@ -555,7 +657,6 @@
       }
       const scheme = (state.settings.incognitoScheme || "pulse-incognito://").trim();
       const target = `${scheme}${encodeURIComponent(url)}`;
-      // Attempt custom protocol handler (if installed on macOS), while also copying CLI fallback if needed
       const iframe = document.createElement("iframe");
       iframe.style.display = "none";
       iframe.src = target;
@@ -616,10 +717,11 @@
       return state.mutedKeywords.some(k => k && hay.includes(k.toLowerCase()));
     }
 
-    function getDeduplicatedPosts(allowedTopics = null) {
+    function getDeduplicatedPosts(allowedTopics = null, sourceFilter = null) {
       const q = state.search.trim().toLowerCase();
       const filtered = posts.filter(p => {
         if (allowedTopics && !allowedTopics.has(p.topic)) return false;
+        if (sourceFilter && p.source !== sourceFilter) return false;
         if (isPostBlocked(p)) return false;
         if (q && !`${p.title} ${p.summary} ${p.source}`.toLowerCase().includes(q)) return false;
         return true;
@@ -638,10 +740,15 @@
 
     function getCuratedPosts() {
       let allowedTopics = new Set(Object.keys(state.topics));
-      if (state.view === "timeline" && state.activeTopic !== "__ALL__") allowedTopics = new Set([state.activeTopic]);
-      else if (state.view === "selection") allowedTopics = new Set(state.selectedTopics);
+      let sourceFilter = null;
+      if (state.view === "timeline" && state.activeTopic !== "__ALL__") {
+        allowedTopics = new Set([state.activeTopic]);
+        if (state.activeSource) sourceFilter = state.activeSource;
+      } else if (state.view === "selection") {
+        allowedTopics = new Set(state.selectedTopics);
+      }
 
-      const { deduped, collapsed } = getDeduplicatedPosts(allowedTopics);
+      const { deduped, collapsed } = getDeduplicatedPosts(allowedTopics, sourceFilter);
       const readHiddenCount = state.hideRead ? deduped.filter(p => state.readIds.includes(p.id)).length : 0;
       const visible = state.hideRead ? deduped.filter(p => !state.readIds.includes(p.id)) : deduped;
       return { visible, collapsed, readHiddenCount };
@@ -681,23 +788,61 @@
       document.getElementById("toggleHideMedia").classList.toggle("primary", state.hideMedia);
       document.getElementById("searchInput").value = state.search;
 
+      // Render nested Topics -> Sources in left sidebar
       const topicNav = document.getElementById("topicNav");
       topicNav.innerHTML = "";
-      Object.keys(state.topics).forEach(topic => {
-        const btn = document.createElement("button");
-        btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
-        const { deduped } = getDeduplicatedPosts(new Set([topic]));
-        const unreadCount = deduped.filter(p => !state.readIds.includes(p.id)).length;
-        btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${unreadCount}</span>`;
-        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(false); render(true); };
-        topicNav.appendChild(btn);
+      Object.entries(state.topics).forEach(([topic, sources]) => {
+        const block = document.createElement("div");
+        block.className = "topic-block";
+
+        const topicBtn = document.createElement("button");
+        const isTopicActive = state.view === "timeline" && state.activeTopic === topic && !state.activeSource;
+        topicBtn.className = "nav-btn" + (isTopicActive ? " active" : "");
+        const topicUnread = getDeduplicatedPosts(new Set([topic])).deduped.filter(p => !state.readIds.includes(p.id)).length;
+        topicBtn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${topicUnread}</span>`;
+        topicBtn.onclick = () => {
+          state.view = "timeline";
+          state.activeTopic = topic;
+          state.activeSource = null;
+          saveState(false);
+          render(true);
+        };
+        block.appendChild(topicBtn);
+
+        if (sources.length) {
+          const sub = document.createElement("div");
+          sub.className = "topic-sources";
+          sources.forEach(src => {
+            const srcBtn = document.createElement("button");
+            const isSrcActive = state.view === "timeline" && state.activeTopic === topic && state.activeSource === src;
+            srcBtn.className = "source-btn" + (isSrcActive ? " active" : "");
+            const srcUnread = getDeduplicatedPosts(new Set([topic]), src).deduped.filter(p => !state.readIds.includes(p.id)).length;
+            srcBtn.innerHTML = `<span>${escapeHtml(src)}</span><span class="count-pill">${srcUnread}</span>`;
+            srcBtn.onclick = () => {
+              state.view = "timeline";
+              state.activeTopic = topic;
+              state.activeSource = src;
+              saveState(false);
+              render(true);
+            };
+            sub.appendChild(srcBtn);
+          });
+          block.appendChild(sub);
+        }
+
+        topicNav.appendChild(block);
       });
 
       document.querySelectorAll('.sidebar .nav-btn[data-view]').forEach(btn => {
         const v = btn.dataset.view;
         const isAll = btn.dataset.topic === "__ALL__";
         btn.classList.toggle("active", (v === "timeline" && isAll && state.activeTopic === "__ALL__") || (v !== "timeline" && state.view === v));
-        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(false); render(true); };
+        btn.onclick = () => {
+          state.view = v;
+          if (isAll) { state.activeTopic = "__ALL__"; state.activeSource = null; }
+          saveState(false);
+          render(true);
+        };
       });
 
       const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
@@ -726,7 +871,9 @@
       }
 
       document.getElementById("viewTitle").textContent = {
-        timeline: state.activeTopic === "__ALL__" ? "All Topics" : state.activeTopic,
+        timeline: state.activeTopic === "__ALL__"
+          ? "All Topics"
+          : (state.activeSource ? `${state.activeTopic} · ${state.activeSource}` : state.activeTopic),
         selection: "Selected Topics",
         manage: "Manage Topics & Sources",
         muted: "Hidden & Muted",
@@ -747,6 +894,7 @@
       else if (state.view === "muted") renderMuted();
       else renderSettings();
 
+      renderReader(visible);
       renderSuggested();
     }
 
@@ -778,12 +926,17 @@
         return;
       }
 
+      if (!state.selectedPostId || !visiblePosts.some(p => p.id === state.selectedPostId)) {
+        state.selectedPostId = visiblePosts[0].id;
+      }
+
       container.innerHTML = visiblePosts.map(p => {
         const isRead = state.readIds.includes(p.id);
+        const isSelected = p.id === state.selectedPostId;
         const showMedia = !state.hideMedia && Boolean(p.image);
         const pubText = p.publishedLabel || formatPublishedDateTime(p.pubMs, state.settings.timezone);
         return `
-          <article class="post ${isRead ? "is-read" : ""}" data-id="${escapeHtml(p.id)}">
+          <article class="post ${isRead ? "is-read" : ""} ${isSelected ? "is-selected" : ""}" data-id="${escapeHtml(p.id)}">
             <div class="post-meta">
               <span class="source-name">${escapeHtml(p.source)}</span>
               <span class="origin-badge">${escapeHtml(p.origin || "RSS")}</span>
@@ -791,82 +944,101 @@
               ${pubText ? `<span>${escapeHtml(pubText)}</span>` : ""}
               ${isRead ? `<span>• Read</span>` : ""}
             </div>
-            <a class="post-title" href="${escapeHtml(p.url)}" data-open-incognito="1" data-id="${escapeHtml(p.id)}">${escapeHtml(p.title)}</a>
+            <div class="post-title">${escapeHtml(p.title)}</div>
             ${p.summary ? `<p class="post-summary">${escapeHtml(p.summary)}</p>` : ""}
             ${showMedia ? `
-              <a class="post-media" href="${escapeHtml(p.url)}" data-open-incognito="1" data-id="${escapeHtml(p.id)}">
-                <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt || p.title)}" loading="lazy" onerror="this.closest('.post-media').style.display='none'" />
-              </a>
+              <div class="post-thumb">
+                <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt || p.title)}" loading="lazy" onerror="this.closest('.post-thumb').style.display='none'" />
+              </div>
             ` : ""}
-            <div class="post-actions">
-              <button class="action-btn" data-action="incognito" data-id="${escapeHtml(p.id)}">Open Incognito</button>
-              <button class="action-btn" data-action="copy-cli" data-id="${escapeHtml(p.id)}">Copy Incognito Cmd</button>
-              <button class="action-btn" data-action="toggle-read" data-id="${escapeHtml(p.id)}">${isRead ? "Mark Unread" : "Mark Read"}</button>
-              <button class="action-btn" data-action="hide" data-id="${escapeHtml(p.id)}">Don't show items like this</button>
-              <button class="action-btn" data-action="mute-source" data-source="${escapeHtml(p.source)}">Mute ${escapeHtml(p.source)}</button>
-            </div>
           </article>
         `;
       }).join("");
 
-      container.querySelectorAll('[data-open-incognito="1"]').forEach(link => {
-        link.onclick = e => {
-          e.preventDefault();
-          const post = visiblePosts.find(x => x.id === link.dataset.id);
-          if (!post) return;
-          openInIncognitoAttempt(post.url, post.id);
-        };
-      });
-
-      container.querySelectorAll('[data-action="incognito"]').forEach(btn => {
-        btn.onclick = () => {
-          const post = visiblePosts.find(x => x.id === btn.dataset.id);
-          if (!post) return;
-          openInIncognitoAttempt(post.url, post.id);
-        };
-      });
-
-      container.querySelectorAll('[data-action="copy-cli"]').forEach(btn => {
-        btn.onclick = async () => {
-          const post = visiblePosts.find(x => x.id === btn.dataset.id);
-          if (!post) return;
-          const cmd = `open -na "Google Chrome" --args --incognito "${post.url}"`;
-          await navigator.clipboard?.writeText(cmd);
-          showToast("Copied macOS Incognito command");
-        };
-      });
-
-      container.querySelectorAll('[data-action="toggle-read"]').forEach(btn => {
-        btn.onclick = () => {
-          const id = btn.dataset.id;
-          state.readIds = state.readIds.includes(id) ? state.readIds.filter(x => x !== id) : [...state.readIds, id];
-          saveState(); render(false);
-        };
-      });
-
-      container.querySelectorAll('[data-action="hide"]').forEach(btn => {
-        btn.onclick = () => {
-          if (!state.hiddenIds.includes(btn.dataset.id)) state.hiddenIds.push(btn.dataset.id);
-          saveState(); showToast("Hidden from timeline"); render(true);
-        };
-      });
-
-      container.querySelectorAll('[data-action="mute-source"]').forEach(btn => {
-        btn.onclick = () => {
-          const src = btn.dataset.source;
-          if (!state.mutedSources.includes(src)) state.mutedSources.push(src);
-          saveState(); showToast(`Muted ${src}`); render(true);
+      container.querySelectorAll(".post").forEach(el => {
+        el.onclick = () => {
+          const id = el.dataset.id;
+          state.selectedPostId = id;
+          if (!state.readIds.includes(id)) state.readIds.push(id);
+          saveState();
+          render(false);
         };
       });
 
       if (resetScrollTracking) {
         seenInViewport = new Set();
         scrollReadyAt = Date.now() + 1000;
+        clearTimeout(bottomReadTimer);
       }
       evaluateScrolledPastPosts();
     }
 
-    let bottomReadTimer = null;
+    function renderReader(visiblePosts) {
+      const pane = document.getElementById("readerPane");
+      const post = posts.find(p => p.id === state.selectedPostId) || visiblePosts[0] || null;
+      if (!post) {
+        pane.innerHTML = `<div class="reader-empty">Select a post from the timeline to read it here.</div>`;
+        return;
+      }
+
+      const isRead = state.readIds.includes(post.id);
+      const pubText = post.publishedLabel || formatPublishedDateTime(post.pubMs, state.settings.timezone);
+      const showHero = !state.hideMedia && Boolean(post.image);
+      const bodyHtml = post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+
+      pane.innerHTML = `
+        <div class="reader-toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn primary" id="readerIncognitoBtn">Open Incognito</button>
+            <button class="btn" id="readerCopyCmdBtn">Copy Incognito Cmd</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn" id="readerToggleReadBtn">${isRead ? "Mark Unread" : "Mark Read"}</button>
+            <button class="btn" id="readerHideBtn">Hide</button>
+            <button class="btn danger" id="readerMuteBtn">Mute ${escapeHtml(post.source)}</button>
+          </div>
+        </div>
+        <article class="reader-article">
+          <div class="reader-meta">
+            <span class="source-name">${escapeHtml(post.source)}</span>
+            <span class="origin-badge">${escapeHtml(post.origin || "RSS")}</span>
+            <span class="topic-tag">${escapeHtml(post.topic)}</span>
+            ${pubText ? `<span>${escapeHtml(pubText)}</span>` : ""}
+            ${isRead ? `<span>• Read</span>` : ""}
+          </div>
+          <h2 class="reader-title">${escapeHtml(post.title)}</h2>
+          ${showHero ? `
+            <div class="reader-hero">
+              <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.imageAlt || post.title)}" onerror="this.closest('.reader-hero').style.display='none'" />
+            </div>
+          ` : ""}
+          <div class="reader-body">${bodyHtml}</div>
+        </article>
+      `;
+
+      document.getElementById("readerIncognitoBtn").onclick = () => openInIncognitoAttempt(post.url, post.id);
+      document.getElementById("readerCopyCmdBtn").onclick = async () => {
+        await navigator.clipboard?.writeText(`open -na "Google Chrome" --args --incognito "${post.url}"`);
+        showToast("Copied macOS Incognito command");
+      };
+      document.getElementById("readerToggleReadBtn").onclick = () => {
+        state.readIds = isRead ? state.readIds.filter(x => x !== post.id) : [...state.readIds, post.id];
+        saveState();
+        render(false);
+      };
+      document.getElementById("readerHideBtn").onclick = () => {
+        if (!state.hiddenIds.includes(post.id)) state.hiddenIds.push(post.id);
+        saveState();
+        showToast("Hidden from timeline");
+        render(true);
+      };
+      document.getElementById("readerMuteBtn").onclick = () => {
+        if (!state.mutedSources.includes(post.source)) state.mutedSources.push(post.source);
+        saveState();
+        showToast(`Muted ${post.source}`);
+        render(true);
+      };
+    }
 
     function evaluateScrolledPastPosts() {
       if (!state.settings.scrollMarkRead) return;
@@ -895,11 +1067,11 @@
       clearTimeout(bottomReadTimer);
       if (atBottom && postEls.length) {
         bottomReadTimer = setTimeout(() => {
-          const stillAtBottom = (window.scrollY + (window.innerHeight || document.documentElement.clientHeight)) >= (document.documentElement.scrollHeight - 24);
+          const currentVh = window.innerHeight || document.documentElement.clientHeight;
+          const stillAtBottom = (window.scrollY + currentVh) >= (document.documentElement.scrollHeight - 24);
           if (!stillAtBottom) return;
 
           const currentTop = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
-          const currentVh = window.innerHeight || document.documentElement.clientHeight;
           let bottomChanged = false;
 
           document.querySelectorAll(".post").forEach(el => {
@@ -917,7 +1089,7 @@
             saveState();
             render(false);
           }
-        }, 200);
+        }, BOTTOM_DWELL_MS);
       }
 
       if (changed) {
@@ -925,8 +1097,6 @@
         render(false);
       }
     }
-
-
 
     window.addEventListener("scroll", evaluateScrolledPastPosts, { passive: true });
 
@@ -953,7 +1123,7 @@
               <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view
+              <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view (${BOTTOM_DWELL_MS}ms bottom dwell)
             </label>
           </div>
           <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
@@ -977,7 +1147,7 @@
         </div>
         <div class="card">
           <h3>Time-of-Day Refresh Windows</h3>
-          <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">Override the refresh interval for specific hours in your selected timezone (overnight ranges like 23:00 to 07:00 are supported).</p>
+          <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">Override the refresh interval for specific hours in your selected timezone.</p>
           ${windowsHtml}
           <div class="field-grid" style="margin-top:12px;">
             <label class="field-label">Label<input class="text-input" id="winLabel" placeholder="Overnight" /></label>
@@ -1086,7 +1256,7 @@
           const t = btn.dataset.removeTopic;
           delete state.topics[t];
           state.selectedTopics = state.selectedTopics.filter(x => x !== t);
-          if (state.activeTopic === t) state.activeTopic = "__ALL__";
+          if (state.activeTopic === t) { state.activeTopic = "__ALL__"; state.activeSource = null; }
           saveState(); render(true);
         };
       });
@@ -1103,6 +1273,7 @@
         btn.onclick = () => {
           const [topic, src] = btn.dataset.removeSource.split("::");
           state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
+          if (state.activeSource === src) state.activeSource = null;
           saveState(); render(false);
         };
       });
