@@ -94,6 +94,15 @@
       z-index: 30;
     }
 
+    .nav-group-bottom {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
     .drawer-backdrop {
       display: none;
       position: fixed;
@@ -144,7 +153,6 @@
       gap: 6px;
     }
     .sidebar-card h3 { margin: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-    .sidebar-card p { margin: 0; font-size: 12px; color: var(--muted); }
 
     .main { border-right: 1px solid var(--border); background: var(--bg); min-width: 0; }
 
@@ -359,9 +367,6 @@
           <span>Hidden / Muted</span>
           <span class="count-pill" id="countMuted">0</span>
         </button>
-        <button class="nav-btn" data-view="settings">
-          <span>Settings</span>
-        </button>
       </div>
 
       <div class="nav-group">
@@ -369,9 +374,10 @@
         <div id="topicNav"></div>
       </div>
 
-      <div class="sidebar-card">
-        <h3>Deduplication</h3>
-        <p id="dedupStats">0 duplicates collapsed</p>
+      <div class="nav-group-bottom">
+        <button class="nav-btn" data-view="settings">
+          <span>Settings</span>
+        </button>
       </div>
     </aside>
 
@@ -436,7 +442,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.8.0";
+    const BUILD_VERSION = "v4.9.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const ARTICLE_CACHE_KEY = "pulse_article_cache_v1";
@@ -621,6 +627,25 @@
         if (el.tagName === "IMG") {
           const src = el.getAttribute("src") || "";
           if (!/^https?:\/\//i.test(src)) el.remove();
+        }
+      });
+      return doc.body.innerHTML;
+    }
+
+    function stripDuplicateHeroImage(rawHtml, heroUrl) {
+      const doc = new DOMParser().parseFromString(String(rawHtml || ""), "text/html");
+      const heroNorm = String(heroUrl || "").trim();
+      let removedHero = false;
+
+      doc.querySelectorAll("img").forEach(img => {
+        const src = (img.getAttribute("src") || "").trim();
+        if ((heroNorm && src === heroNorm) || (!removedHero && heroNorm)) {
+          const parent = img.parentElement;
+          img.remove();
+          if (parent && parent.tagName === "FIGURE" && !parent.textContent.trim() && !parent.querySelector("img")) {
+            parent.remove();
+          }
+          removedHero = true;
         }
       });
       return doc.body.innerHTML;
@@ -890,33 +915,62 @@
       if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#0b0e14" : "#0f172a");
     }
 
+    function mergeIncomingState(incoming) {
+      const norm = normalizeState(incoming);
+      const mergedRead = Array.from(new Set([...state.readIds, ...norm.readIds]));
+      const isReset = norm.readIds.length === 0 && (norm.updatedAt || 0) > (state.updatedAt || 0);
+      state = {
+        ...norm,
+        readIds: isReset ? [] : mergedRead,
+        selectedPostId: state.selectedPostId || norm.selectedPostId,
+        view: state.view,
+        activeTopic: state.activeTopic,
+        activeSource: state.activeSource
+      };
+      applyColumnWidths();
+      applyThemePolicy();
+      render(false);
+    }
+
     function saveState(broadcast = true) {
       state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (broadcast && syncChannel) syncChannel.postMessage({ type: "state_update", state });
+      if (broadcast && syncChannel) {
+        syncChannel.postMessage({
+          type: "state_update",
+          updatedAt: state.updatedAt,
+          readIds: state.readIds,
+          hiddenIds: state.hiddenIds,
+          mutedSources: state.mutedSources,
+          state
+        });
+      }
     }
 
     if (syncChannel) {
       syncChannel.onmessage = event => {
         const incoming = event.data?.state;
         if (!incoming) return;
-        state = normalizeState(incoming);
-        applyColumnWidths();
-        applyThemePolicy();
-        render(false);
-        showToast("Synced read status across tabs");
+        mergeIncomingState(incoming);
+        showToast("Synced read status");
       };
     }
 
     window.addEventListener("storage", event => {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
-        state = normalizeState(JSON.parse(event.newValue));
-        applyColumnWidths();
-        applyThemePolicy();
-        render(false);
-        showToast("Synced read status across browser windows");
+        mergeIncomingState(JSON.parse(event.newValue));
+        showToast("Synced read status");
       } catch {}
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        const latest = loadState();
+        if ((latest.updatedAt || 0) > (state.updatedAt || 0)) {
+          mergeIncomingState(latest);
+        }
+      }
     });
 
     function setupColumnResizers() {
@@ -1124,13 +1178,12 @@
 
       const seenClusters = new Set();
       const deduped = [];
-      let collapsed = 0;
       for (const p of filtered) {
-        if (seenClusters.has(p.cluster)) { collapsed++; continue; }
+        if (seenClusters.has(p.cluster)) continue;
         seenClusters.add(p.cluster);
         deduped.push(p);
       }
-      return { deduped, collapsed };
+      return { deduped };
     }
 
     function getCuratedPosts() {
@@ -1143,9 +1196,9 @@
         allowedTopics = new Set(state.selectedTopics);
       }
 
-      const { deduped, collapsed } = getDeduplicatedPosts(allowedTopics, sourceFilter);
+      const { deduped } = getDeduplicatedPosts(allowedTopics, sourceFilter);
       const visible = state.hideRead ? deduped.filter(p => !state.readIds.includes(p.id)) : deduped;
-      return { visible, collapsed };
+      return { visible };
     }
 
     async function triggerRefresh(reason = "Manual") {
@@ -1303,8 +1356,7 @@
       document.getElementById("mutedView").style.display = state.view === "muted" ? "grid" : "none";
       document.getElementById("settingsView").style.display = state.view === "settings" ? "grid" : "none";
 
-      const { visible, collapsed } = getCuratedPosts();
-      document.getElementById("dedupStats").textContent = `${collapsed} duplicate post${collapsed === 1 ? "" : "s"} collapsed in current view`;
+      const { visible } = getCuratedPosts();
       updateCountdown();
 
       if (state.view === "timeline" || state.view === "selection") renderTimeline(visible, resetScrollTracking);
@@ -1372,7 +1424,7 @@
       evaluateScrolledPastPosts();
     }
 
-    function buildReaderHtml(post, isRead, pubText, showHero, statusText, initialBody, isMobile) {
+    function buildReaderHtml(post, isRead, pubText, showHero, statusText, bodyHtml, isMobile) {
       return `
         <div class="reader-toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1402,7 +1454,7 @@
               <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.imageAlt || post.title)}" onerror="this.closest('.reader-hero').style.display='none'" />
             </div>
           ` : ""}
-          <div class="reader-body" id="readerBody">${initialBody}</div>
+          <div class="reader-body" id="readerBody">${bodyHtml}</div>
         </article>
       `;
     }
@@ -1426,7 +1478,8 @@
       const cachedFull = articleCache[post.url] || null;
       const feedPlainLen = (post.contentHtml || "").replace(/<[^>]+>/g, "").trim().length;
       const hasRichFeedBody = feedPlainLen > 600;
-      const initialBody = cachedFull || post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+      const rawBody = cachedFull || post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+      const initialBody = showHero ? stripDuplicateHeroImage(rawBody, post.image) : rawBody;
       const shouldExtract = Boolean(
         state.settings.fullTextExtraction && !cachedFull && !hasRichFeedBody && /^https?:\/\//i.test(post.url)
       );
@@ -1475,7 +1528,7 @@
         const extracted = await fetchFullArticleHtml(post, true);
         if (token !== readerRenderToken) return;
         if (extracted && bodyEl) {
-          bodyEl.innerHTML = extracted;
+          bodyEl.innerHTML = showHero ? stripDuplicateHeroImage(extracted, post.image) : extracted;
           if (statusEl) statusEl.textContent = "Full article text (refreshed)";
           showToast("Loaded full article text");
         } else {
@@ -1490,7 +1543,7 @@
         const statusEl = activeContainer.querySelector("#readerStatus");
         const bodyEl = activeContainer.querySelector("#readerBody");
         if (extracted && bodyEl) {
-          bodyEl.innerHTML = extracted;
+          bodyEl.innerHTML = showHero ? stripDuplicateHeroImage(extracted, post.image) : extracted;
           if (statusEl) statusEl.textContent = "Full article text (extracted)";
         } else if (statusEl) {
           statusEl.textContent = "Source blocked or rendered client-side only; showing feed excerpt";
@@ -1678,7 +1731,7 @@
           <div class="kv-grid">
             <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
             <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
-            <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel (same-origin)</span>
+            <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel (same-device)</span>
             <span class="kv-key">X Integration</span><span>Parked (RSS feeds active)</span>
           </div>
         </div>
