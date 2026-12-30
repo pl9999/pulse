@@ -866,7 +866,9 @@
       evaluateScrolledPastPosts();
     }
 
-       function evaluateScrolledPastPosts() {
+    let bottomReadTimer = null;
+
+    function evaluateScrolledPastPosts() {
       if (!state.settings.scrollMarkRead) return;
       if (state.view !== "timeline" && state.view !== "selection") return;
       if (Date.now() < scrollReadyAt) return;
@@ -889,15 +891,33 @@
         }
       });
 
-      // Mark the final post as read once the user scrolls to the bottom of the page
       const atBottom = (window.scrollY + vh) >= (document.documentElement.scrollHeight - 24);
-      const lastEl = postEls[postEls.length - 1];
-      if (atBottom && lastEl) {
-        const lastId = lastEl.dataset.id;
-        if (lastId && seenInViewport.has(lastId) && !state.readIds.includes(lastId)) {
-          state.readIds.push(lastId);
-          changed = true;
-        }
+      clearTimeout(bottomReadTimer);
+      if (atBottom && postEls.length) {
+        bottomReadTimer = setTimeout(() => {
+          const stillAtBottom = (window.scrollY + (window.innerHeight || document.documentElement.clientHeight)) >= (document.documentElement.scrollHeight - 24);
+          if (!stillAtBottom) return;
+
+          const currentTop = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
+          const currentVh = window.innerHeight || document.documentElement.clientHeight;
+          let bottomChanged = false;
+
+          document.querySelectorAll(".post").forEach(el => {
+            const id = el.dataset.id;
+            if (!id || !seenInViewport.has(id) || state.readIds.includes(id)) return;
+            const rect = el.getBoundingClientRect();
+            const inBottomView = rect.top < currentVh && rect.bottom > currentTop;
+            if (inBottomView) {
+              state.readIds.push(id);
+              bottomChanged = true;
+            }
+          });
+
+          if (bottomChanged) {
+            saveState();
+            render(false);
+          }
+        }, 200);
       }
 
       if (changed) {
@@ -905,6 +925,7 @@
         render(false);
       }
     }
+
 
 
     window.addEventListener("scroll", evaluateScrolledPastPosts, { passive: true });
