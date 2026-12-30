@@ -866,16 +866,17 @@
       evaluateScrolledPastPosts();
     }
 
-    function evaluateScrolledPastPosts() {
+       function evaluateScrolledPastPosts() {
       if (!state.settings.scrollMarkRead) return;
       if (state.view !== "timeline" && state.view !== "selection") return;
       if (Date.now() < scrollReadyAt) return;
 
       const topbarBottom = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
       const vh = window.innerHeight || document.documentElement.clientHeight;
+      const postEls = Array.from(document.querySelectorAll(".post"));
       let changed = false;
 
-      document.querySelectorAll(".post").forEach(el => {
+      postEls.forEach(el => {
         const id = el.dataset.id;
         if (!id) return;
         const rect = el.getBoundingClientRect();
@@ -884,35 +885,27 @@
 
         if (seenInViewport.has(id) && rect.bottom <= topbarBottom && !state.readIds.includes(id)) {
           state.readIds.push(id);
-          el.classList.add("is-read");
-          const badge = el.querySelector(".post-meta");
-          if (badge && !badge.textContent.includes("• Read")) {
-            const span = document.createElement("span");
-            span.textContent = "• Read";
-            badge.appendChild(span);
-          }
-          const toggleBtn = el.querySelector('[data-action="toggle-read"]');
-          if (toggleBtn) toggleBtn.textContent = "Mark Unread";
           changed = true;
         }
       });
 
+      // Mark the final post as read once the user scrolls to the bottom of the page
+      const atBottom = (window.scrollY + vh) >= (document.documentElement.scrollHeight - 24);
+      const lastEl = postEls[postEls.length - 1];
+      if (atBottom && lastEl) {
+        const lastId = lastEl.dataset.id;
+        if (lastId && seenInViewport.has(lastId) && !state.readIds.includes(lastId)) {
+          state.readIds.push(lastId);
+          changed = true;
+        }
+      }
+
       if (changed) {
         saveState();
-        updateStatusAndSchedule(getCuratedPosts().readHiddenCount);
-        const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
-        const selectedUnread = getDeduplicatedPosts(new Set(state.selectedTopics)).deduped.filter(p => !state.readIds.includes(p.id)).length;
-        document.getElementById("countAll").textContent = allUnread;
-        document.getElementById("countSelected").textContent = selectedUnread;
-        Object.keys(state.topics).forEach((topic, idx) => {
-          const pill = document.querySelectorAll("#topicNav .count-pill")[idx];
-          if (pill) {
-            const { deduped } = getDeduplicatedPosts(new Set([topic]));
-            pill.textContent = deduped.filter(p => !state.readIds.includes(p.id)).length;
-          }
-        });
+        render(false);
       }
     }
+
 
     window.addEventListener("scroll", evaluateScrolledPastPosts, { passive: true });
 
