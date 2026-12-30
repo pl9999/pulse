@@ -148,6 +148,8 @@
     .search-input, .text-input, .select-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-size: 13px; }
     .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
     .list-row:last-child { border-bottom: 0; }
+    .kv-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
+    .kv-key { color: var(--muted); }
 
     .section-grid { padding: 16px; display: grid; gap: 14px; }
     .row-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
@@ -258,12 +260,18 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const BUILD_VERSION = "v4.1.0";
+    const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
+    const SYNC_CHANNEL_NAME = "pulse_sync_v4";
 
     const DEFAULT_SETTINGS = {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid",
       autoRefreshEnabled: true,
       defaultIntervalMinutes: 15,
+      autoNightTheme: true,
+      nightStart: "21:00",
+      nightEnd: "07:00",
       refreshWindows: [
         { id: "w-night", label: "Overnight", start: "23:00", end: "07:00", intervalMinutes: 60 }
       ]
@@ -271,6 +279,7 @@
 
     const DEFAULT_STATE = {
       theme: "light",
+      manualThemeOverride: null,
       view: "timeline",
       activeTopic: "__ALL__",
       selectedTopics: ["News", "Finance", "Formula 1", "Technology"],
@@ -289,7 +298,8 @@
       mutedKeywords: [],
       settings: structuredClone(DEFAULT_SETTINGS),
       refreshCount: 0,
-      lastRefreshedAt: Date.now()
+      lastRefreshedAt: Date.now(),
+      updatedAt: Date.now()
     };
 
     const SUGGESTED_SOURCES = [
@@ -312,7 +322,20 @@
     };
 
     const FALLBACK_POSTS = [
-      { id: "fb-1", cluster: "bbc-world", topic: "News", source: "BBC", origin: "RSS", title: "Live feed fallback active — showing cached headlines", summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.", url: "https://www.bbc.com/news", age: "now", pubMs: 0, image: "", imageAlt: "" }
+      {
+        id: "fb-1",
+        cluster: "bbc-world",
+        topic: "News",
+        source: "BBC",
+        origin: "RSS",
+        title: "Live feed fallback active — showing cached headlines",
+        summary: "Public RSS proxies can rate-limit or block in-browser requests; hit Refresh to retry live feeds.",
+        url: "https://www.bbc.com/news",
+        publishedLabel: "",
+        pubMs: 0,
+        image: "",
+        imageAlt: ""
+      }
     ];
 
     const FALLBACK_TIMEZONES = [
@@ -326,6 +349,28 @@
         try { return Intl.supportedValuesOf("timeZone"); } catch {}
       }
       return FALLBACK_TIMEZONES;
+    }
+
+    function formatPublishedDateTime(pubMs, tz) {
+      if (!Number.isFinite(pubMs) || pubMs <= 0) return "";
+      try {
+        return new Intl.DateTimeFormat([], {
+          timeZone: tz || undefined,
+          year: "numeric",
+          month: "short",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(new Date(pubMs));
+      } catch {
+        return new Date(pubMs).toLocaleString([], {
+          year: "numeric",
+          month: "short",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      }
     }
 
     function extractImageFromItem(item) {
@@ -358,6 +403,7 @@
             const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
             const summary = (item.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+            const validMs = Number.isFinite(pubMs) ? pubMs : 0;
             results.push({
               id: item.guid || item.link || `${source}-${title}`,
               cluster,
@@ -367,8 +413,8 @@
               title,
               summary,
               url: item.link || "#",
-              age: Number.isFinite(pubMs) ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
-              pubMs: Number.isFinite(pubMs) ? pubMs : 0,
+              publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+              pubMs: validMs,
               image: extractImageFromItem(item),
               imageAlt: title
             });
@@ -390,6 +436,7 @@
             const source = item.source || "X";
             const topic = item.topic || Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
             const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+            const validMs = Number.isFinite(pubMs) ? pubMs : 0;
             return {
               id: item.id || item.url || `x-${source}-${idx}`,
               cluster: (item.cluster || item.title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-"),
@@ -399,8 +446,8 @@
               title: String(item.title).trim(),
               summary: String(item.summary || "").trim().slice(0, 200),
               url: item.url || "https://x.com/",
-              age: Number.isFinite(pubMs) ? new Date(pubMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
-              pubMs: Number.isFinite(pubMs) ? pubMs : 0,
+              publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+              pubMs: validMs,
               image: /^https?:\/\//i.test(item.image || "") ? item.image : "",
               imageAlt: item.title
             };
@@ -417,32 +464,75 @@
     let observer = null;
     let seenInViewport = new Set();
     let renderGeneration = 0;
+    const syncChannel = ("BroadcastChannel" in window) ? new BroadcastChannel(SYNC_CHANNEL_NAME) : null;
+
+    function normalizeState(parsed) {
+      return {
+        ...structuredClone(DEFAULT_STATE),
+        ...(parsed || {}),
+        topics: (parsed && parsed.topics) || structuredClone(DEFAULT_STATE.topics),
+        readIds: Array.isArray(parsed?.readIds) ? parsed.readIds : [],
+        hiddenIds: Array.isArray(parsed?.hiddenIds) ? parsed.hiddenIds : [],
+        mutedSources: Array.isArray(parsed?.mutedSources) ? parsed.mutedSources : [],
+        mutedKeywords: Array.isArray(parsed?.mutedKeywords) ? parsed.mutedKeywords : [],
+        settings: {
+          ...structuredClone(DEFAULT_SETTINGS),
+          ...((parsed && parsed.settings) || {}),
+          refreshWindows: Array.isArray(parsed?.settings?.refreshWindows)
+            ? parsed.settings.refreshWindows
+            : structuredClone(DEFAULT_SETTINGS.refreshWindows)
+        }
+      };
+    }
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        return {
-          ...structuredClone(DEFAULT_STATE),
-          ...parsed,
-          topics: parsed.topics || structuredClone(DEFAULT_STATE.topics),
-          settings: {
-            ...structuredClone(DEFAULT_SETTINGS),
-            ...(parsed.settings || {}),
-            refreshWindows: Array.isArray(parsed.settings?.refreshWindows)
-              ? parsed.settings.refreshWindows
-              : structuredClone(DEFAULT_SETTINGS.refreshWindows)
-          }
-        };
+        return normalizeState(JSON.parse(raw));
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function applyThemePolicy() {
+      const s = state.settings;
+      if (s.autoNightTheme && !state.manualThemeOverride) {
+        const clock = getTzClockParts(s.timezone);
+        state.theme = isInWindow(clock.minutesOfDay, s.nightStart || "21:00", s.nightEnd || "07:00") ? "dark" : "light";
+      } else if (state.manualThemeOverride) {
+        state.theme = state.manualThemeOverride;
+      }
     }
+
+    function saveState(broadcast = true) {
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (broadcast && syncChannel) {
+        syncChannel.postMessage({ type: "state_update", state });
+      }
+    }
+
+    if (syncChannel) {
+      syncChannel.onmessage = event => {
+        const incoming = event.data?.state;
+        if (!incoming) return;
+        state = normalizeState(incoming);
+        applyThemePolicy();
+        render();
+        showToast("Synced read status across tabs");
+      };
+    }
+
+    window.addEventListener("storage", event => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        state = normalizeState(JSON.parse(event.newValue));
+        applyThemePolicy();
+        render();
+        showToast("Synced read status across browser windows");
+      } catch {}
+    });
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -503,14 +593,11 @@
       return state.mutedKeywords.some(k => k && hay.includes(k.toLowerCase()));
     }
 
-    function getCuratedPosts() {
+    function getDeduplicatedPosts(allowedTopics = null) {
       const q = state.search.trim().toLowerCase();
-      let allowedTopics = new Set(Object.keys(state.topics));
-      if (state.view === "timeline" && state.activeTopic !== "__ALL__") allowedTopics = new Set([state.activeTopic]);
-      else if (state.view === "selection") allowedTopics = new Set(state.selectedTopics);
-
       const filtered = posts.filter(p => {
-        if (!allowedTopics.has(p.topic) || isPostBlocked(p)) return false;
+        if (allowedTopics && !allowedTopics.has(p.topic)) return false;
+        if (isPostBlocked(p)) return false;
         if (q && !`${p.title} ${p.summary} ${p.source}`.toLowerCase().includes(q)) return false;
         return true;
       });
@@ -523,7 +610,15 @@
         seenClusters.add(p.cluster);
         deduped.push(p);
       }
+      return { deduped, collapsed };
+    }
 
+    function getCuratedPosts() {
+      let allowedTopics = new Set(Object.keys(state.topics));
+      if (state.view === "timeline" && state.activeTopic !== "__ALL__") allowedTopics = new Set([state.activeTopic]);
+      else if (state.view === "selection") allowedTopics = new Set(state.selectedTopics);
+
+      const { deduped, collapsed } = getDeduplicatedPosts(allowedTopics);
       const readHiddenCount = state.hideRead ? deduped.filter(p => state.readIds.includes(p.id)).length : 0;
       const visible = state.hideRead ? deduped.filter(p => !state.readIds.includes(p.id)) : deduped;
       return { visible, collapsed, readHiddenCount };
@@ -554,6 +649,7 @@
     }
 
     function render() {
+      applyThemePolicy();
       document.documentElement.setAttribute("data-theme", state.theme);
       document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
       document.getElementById("toggleHideRead").textContent = `Hide Read: ${state.hideRead ? "On" : "Off"}`;
@@ -567,9 +663,10 @@
       Object.keys(state.topics).forEach(topic => {
         const btn = document.createElement("button");
         btn.className = "nav-btn" + (state.view === "timeline" && state.activeTopic === topic ? " active" : "");
-        const count = posts.filter(p => p.topic === topic && !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
-        btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${count}</span>`;
-        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(); render(); };
+        const { deduped } = getDeduplicatedPosts(new Set([topic]));
+        const unreadCount = deduped.filter(p => !state.readIds.includes(p.id)).length;
+        btn.innerHTML = `<span>${escapeHtml(topic)}</span><span class="count-pill">${unreadCount}</span>`;
+        btn.onclick = () => { state.view = "timeline"; state.activeTopic = topic; saveState(false); render(); };
         topicNav.appendChild(btn);
       });
 
@@ -577,11 +674,13 @@
         const v = btn.dataset.view;
         const isAll = btn.dataset.topic === "__ALL__";
         btn.classList.toggle("active", (v === "timeline" && isAll && state.activeTopic === "__ALL__") || (v !== "timeline" && state.view === v));
-        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(); render(); };
+        btn.onclick = () => { state.view = v; if (isAll) state.activeTopic = "__ALL__"; saveState(false); render(); };
       });
 
-      document.getElementById("countAll").textContent = posts.filter(p => !isPostBlocked(p) && (!state.hideRead || !state.readIds.includes(p.id))).length;
-      document.getElementById("countSelected").textContent = state.selectedTopics.length;
+      const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+      const selectedUnread = getDeduplicatedPosts(new Set(state.selectedTopics)).deduped.filter(p => !state.readIds.includes(p.id)).length;
+      document.getElementById("countAll").textContent = allUnread;
+      document.getElementById("countSelected").textContent = selectedUnread;
       document.getElementById("countMuted").textContent = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
 
       const chipsEl = document.getElementById("selectionChips");
@@ -639,7 +738,8 @@
           ? `Auto-refresh: ${rule.label} · every ${rule.minutes}m (next in ${remMin}m ${String(remSec).padStart(2, "0")}s)`
           : "Auto-refresh: Off";
       const readText = `Read: ${state.readIds.length}${state.hideRead ? ` (${readHiddenCount} hidden)` : ""}`;
-      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · ${autoText} · ${readText}${feedNote ? ` · ${feedNote}` : ""}`;
+      const themeMode = state.manualThemeOverride ? `Manual ${state.theme}` : (state.settings.autoNightTheme ? `Auto (${state.theme})` : state.theme);
+      document.getElementById("statusLine").textContent = `${state.settings.timezone} (${rule.clock}) · Theme: ${themeMode} · ${autoText} · ${readText}${feedNote ? ` · ${feedNote}` : ""}`;
       document.getElementById("railScheduleSummary").textContent = state.settings.autoRefreshEnabled
         ? `Active rule: ${rule.label} (${rule.minutes} min). Default: ${state.settings.defaultIntervalMinutes} min.`
         : "Auto-refresh is disabled in Settings.";
@@ -658,13 +758,14 @@
       container.innerHTML = visiblePosts.map(p => {
         const isRead = state.readIds.includes(p.id);
         const showMedia = !state.hideMedia && Boolean(p.image);
+        const pubText = p.publishedLabel || formatPublishedDateTime(p.pubMs, state.settings.timezone);
         return `
           <article class="post ${isRead ? "is-read" : ""}" data-id="${escapeHtml(p.id)}">
             <div class="post-meta">
               <span class="source-name">${escapeHtml(p.source)}</span>
               <span class="origin-badge">${escapeHtml(p.origin || "RSS")}</span>
               <span class="topic-tag">${escapeHtml(p.topic)}</span>
-              ${p.age ? `<span>${escapeHtml(p.age)}</span>` : ""}
+              ${pubText ? `<span>${escapeHtml(pubText)}</span>` : ""}
               ${isRead ? `<span>• Read</span>` : ""}
             </div>
             <a class="post-title" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>
@@ -743,7 +844,7 @@
             changed = true;
           }
         });
-        if (changed) { saveState(); updateStatusAndSchedule(getCuratedPosts().readHiddenCount); }
+        if (changed) { saveState(); render(); }
       }, { threshold: 0.15 });
 
       document.querySelectorAll(".post").forEach(el => observer.observe(el));
@@ -771,6 +872,18 @@
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
               <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
             </label>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+          <h3>Automatic Nighttime Dark Mode</h3>
+          <div class="field-grid">
+            <label class="field-label">Night Start (HH:MM)<input class="text-input" id="nightStartInput" type="time" value="${escapeHtml(s.nightStart || "21:00")}" /></label>
+            <label class="field-label">Night End (HH:MM)<input class="text-input" id="nightEndInput" type="time" value="${escapeHtml(s.nightEnd || "07:00")}" /></label>
+          </div>
+          <div class="row-form">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="autoNightThemeCheckbox" ${s.autoNightTheme ? "checked" : ""} /> Switch to dark mode automatically during local nighttime hours
+            </label>
+            ${state.manualThemeOverride ? `<button class="btn" id="clearThemeOverrideBtn">Resume Auto Theme</button>` : ""}
             <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
           </div>
         </div>
@@ -786,14 +899,36 @@
           </div>
           <div class="row-form"><button class="btn primary" id="addWindowBtn">Add Time Window</button></div>
         </div>
+        <div class="card">
+          <h3>About</h3>
+          <div class="kv-grid">
+            <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
+            <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
+            <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel (same-origin)</span>
+            <span class="kv-key">X Integration</span><span>Parked (RSS feeds active)</span>
+          </div>
+        </div>
       `;
 
       document.getElementById("saveSettingsBtn").onclick = () => {
         state.settings.timezone = document.getElementById("tzSelect").value;
         state.settings.defaultIntervalMinutes = Math.max(1, Number(document.getElementById("defaultIntervalInput").value) || 15);
         state.settings.autoRefreshEnabled = document.getElementById("autoRefreshCheckbox").checked;
+        state.settings.nightStart = document.getElementById("nightStartInput").value || "21:00";
+        state.settings.nightEnd = document.getElementById("nightEndInput").value || "07:00";
+        state.settings.autoNightTheme = document.getElementById("autoNightThemeCheckbox").checked;
+        if (state.settings.autoNightTheme) state.manualThemeOverride = null;
+        posts = posts.map(p => ({ ...p, publishedLabel: formatPublishedDateTime(p.pubMs, state.settings.timezone) }));
         saveState(); showToast("Settings saved"); render();
       };
+      const clearOverrideBtn = document.getElementById("clearThemeOverrideBtn");
+      if (clearOverrideBtn) {
+        clearOverrideBtn.onclick = () => {
+          state.manualThemeOverride = null;
+          state.settings.autoNightTheme = true;
+          saveState(); showToast("Auto nighttime theme restored"); render();
+        };
+      }
       document.getElementById("addWindowBtn").onclick = () => {
         state.settings.refreshWindows.push({
           id: "w-" + Date.now(),
@@ -893,7 +1028,7 @@
         const file = fileInput.files?.[0];
         if (!file) return;
         try {
-          state = { ...structuredClone(DEFAULT_STATE), ...JSON.parse(await file.text()) };
+          state = normalizeState(JSON.parse(await file.text()));
           saveState(); showToast("Imported configuration"); render();
         } catch { showToast("Invalid JSON file"); }
       };
@@ -970,12 +1105,25 @@
       state.readIds = Array.from(set);
       saveState(); showToast("Marked visible posts as read"); render();
     };
-    document.getElementById("toggleTheme").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; saveState(); render(); };
+    document.getElementById("toggleTheme").onclick = () => {
+      const nextTheme = state.theme === "dark" ? "light" : "dark";
+      state.manualThemeOverride = nextTheme;
+      state.theme = nextTheme;
+      saveState(); render();
+    };
     document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(); render(); };
     document.getElementById("resetRead").onclick = () => { state.readIds = []; saveState(); showToast("Read status reset"); render(); };
-    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(); render(); };
+    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(false); render(); };
 
+    let lastThemeCheck = state.theme;
     setInterval(() => {
+      const prevTheme = state.theme;
+      applyThemePolicy();
+      if (state.theme !== prevTheme || state.theme !== lastThemeCheck) {
+        lastThemeCheck = state.theme;
+        document.documentElement.setAttribute("data-theme", state.theme);
+        document.getElementById("toggleTheme").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
+      }
       const rule = getActiveRefreshRule();
       if (state.settings.autoRefreshEnabled && Date.now() - (state.lastRefreshedAt || 0) >= rule.minutes * 60000) {
         triggerRefresh("Auto");
