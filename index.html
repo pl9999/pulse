@@ -362,6 +362,20 @@
 
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
     .card h3 { margin: 0 0 8px; font-size: 14px; }
+    details.settings-section > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+      user-select: none;
+    }
+    details.settings-section > summary::-webkit-details-marker { display: none; }
+    details.settings-section > summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+    details.settings-section:not([open]) > summary::after { content: "▸"; }
+    details.settings-section > .section-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
     .search-input, .text-input, .select-input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); font-size: 12.5px; }
     .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; flex-wrap: wrap; }
     .list-row:last-child { border-bottom: 0; }
@@ -519,11 +533,11 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.12.0";
+    const BUILD_VERSION = "v4.13.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const SYNC_CFG_KEY = "pulse_sync_v1";
-    const ARTICLE_CACHE_KEY = "pulse_article_cache_v1";
+    const ARTICLE_CACHE_KEY = "pulse_article_cache_v2";
     const SYNC_CHANNEL_NAME = "pulse_sync_v4";
     const BOTTOM_DWELL_MS = 1500;
     const DEFAULT_COL_WIDTHS = { sidebar: 270, timeline: 400 };
@@ -752,6 +766,20 @@
       return doc.body.innerHTML;
     }
 
+    function extractImageFromMarkdownOrHtml(raw, isMarkdown) {
+      if (isMarkdown) {
+        const m = String(raw || "").match(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/i);
+        if (m && /^https?:\/\//i.test(m[1])) return m[1];
+      }
+      const doc = new DOMParser().parseFromString(String(raw || ""), "text/html");
+      const og = doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "";
+      if (/^https?:\/\//i.test(og)) return og;
+      const article = doc.querySelector("article") || doc.querySelector("main") || doc.body;
+      const img = article?.querySelector("img[src^='http']");
+      const src = img?.getAttribute("src") || "";
+      return /^https?:\/\//i.test(src) ? src : "";
+    }
+
     function markdownToSafeHtml(md) {
       if (isBotBlockText(md)) return null;
 
@@ -775,6 +803,7 @@
         }
         if (/^(Warning:|Title:|URL Source:|Markdown Content:|Published Time:)/i.test(line)) continue;
         if (/^!\[[^\]]*\]\(https?:\/\/[^\s)]+\)/.test(line)) continue;
+        if (/^https?:\/\/\S+$/i.test(line)) continue;
 
         if (/^[-*]\s+/.test(line)) {
           if (!inList) { out.push("<ul>"); inList = true; }
@@ -802,9 +831,21 @@
       if (!article) return null;
       const paragraphs = Array.from(article.querySelectorAll("p"))
         .map(p => p.textContent.trim())
-        .filter(t => t.length > 40);
+        .filter(t => t.length > 40 && !/^https?:\/\/\S+$/i.test(t));
       if (paragraphs.length < 2) return null;
       return sanitizeHtml(paragraphs.map(t => `<p>${escapeHtml(t)}</p>`).join("\n"));
+    }
+
+    function normalizeExtractedHtml(html, post) {
+      const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+      doc.querySelectorAll("p").forEach(p => {
+        const text = p.textContent.trim();
+        if (/^https?:\/\/\S+$/i.test(text) || (post?.url && text === post.url)) p.remove();
+      });
+      const cleaned = sanitizeHtml(doc.body.innerHTML);
+      const plain = cleaned.replace(/<[^>]+>/g, "").trim();
+      if (plain.length < 80) return null;
+      return cleaned;
     }
 
     function loadArticleCache() {
@@ -844,14 +885,20 @@
             const raw = await res.text();
             if (isBotBlockText(raw)) continue;
 
-            const html = endpoint.includes("r.jina.ai")
+            const isMd = endpoint.includes("r.jina.ai");
+            const extractedImg = extractImageFromMarkdownOrHtml(raw, isMd);
+            if (extractedImg && !post.image) post.image = extractedImg;
+
+            const rawHtml = isMd
               ? markdownToSafeHtml(raw)
               : extractReadableHtmlFromPage(raw);
+            const html = rawHtml ? normalizeExtractedHtml(rawHtml, post) : null;
 
             if (html) {
-              articleCache[cacheKey] = html;
+              const payload = { html, image: post.image || "" };
+              articleCache[cacheKey] = payload;
               saveArticleCache(articleCache);
-              return html;
+              return payload;
             }
           } catch {}
         }
@@ -1739,11 +1786,16 @@
       const token = ++readerRenderToken;
       const isRead = state.readIds.includes(post.id);
       const pubText = post.publishedLabel || formatPublishedDateTime(post.pubMs, state.settings.timezone);
+      const cachedEntry = articleCache[post.url] || null;
+      if (cachedEntry?.image && !post.image) post.image = cachedEntry.image;
       const showHero = !state.hideMedia && Boolean(post.image);
-      const cachedFull = articleCache[post.url] || null;
+      const cachedFull = cachedEntry?.html || null;
       const feedPlainLen = (post.contentHtml || "").replace(/<[^>]+>/g, "").trim().length;
       const hasRichFeedBody = feedPlainLen > 600;
-      const rawBody = cachedFull || post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+      const fallbackLinkHtml = /^https?:\/\//i.test(post.url)
+        ? `<p><a href="${escapeHtml(post.url)}" target="_blank" rel="noopener noreferrer">Open article on ${escapeHtml(post.source)}</a></p>`
+        : "";
+      const rawBody = cachedFull || normalizeExtractedHtml(post.contentHtml, post) || fallbackLinkHtml;
       const initialBody = showHero ? stripDuplicateHeroImage(rawBody, post.image) : rawBody;
       const shouldExtract = Boolean(
         state.settings.fullTextExtraction && !cachedFull && !hasRichFeedBody && /^https?:\/\//i.test(post.url)
@@ -1792,8 +1844,9 @@
         if (statusEl) statusEl.textContent = "Fetching full article text from source...";
         const extracted = await fetchFullArticleHtml(post, true);
         if (token !== readerRenderToken) return;
-        if (extracted && bodyEl) {
-          bodyEl.innerHTML = showHero ? stripDuplicateHeroImage(extracted, post.image) : extracted;
+        if (extracted?.html && bodyEl) {
+          const heroUrl = extracted.image || post.image;
+          bodyEl.innerHTML = (!state.hideMedia && heroUrl) ? stripDuplicateHeroImage(extracted.html, heroUrl) : extracted.html;
           if (statusEl) statusEl.textContent = "Full article text (refreshed)";
           showToast("Loaded full article text");
         } else {
@@ -1807,8 +1860,9 @@
         if (token !== readerRenderToken) return;
         const statusEl = activeContainer.querySelector("#readerStatus");
         const bodyEl = activeContainer.querySelector("#readerBody");
-        if (extracted && bodyEl) {
-          bodyEl.innerHTML = showHero ? stripDuplicateHeroImage(extracted, post.image) : extracted;
+        if (extracted?.html && bodyEl) {
+          const heroUrl = extracted.image || post.image;
+          bodyEl.innerHTML = (!state.hideMedia && heroUrl) ? stripDuplicateHeroImage(extracted.html, heroUrl) : extracted.html;
           if (statusEl) statusEl.textContent = "Full article text (extracted)";
         } else if (statusEl) {
           statusEl.textContent = "Source blocked or rendered client-side only; showing feed excerpt";
@@ -1921,112 +1975,120 @@
         : "Never";
 
       container.innerHTML = `
-        <div class="card">
-          <h3>Cross-Device Read Sync (Apps Script)</h3>
-          <div class="row-form">
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="syncEnabledCheckbox" ${syncCfg.enabled ? "checked" : ""} /> Enable cross-device read sync (excluded from JSON export)
-            </label>
+        <details class="card settings-section" open>
+          <summary>Manage Topics &amp; Sources</summary>
+          <div class="section-body">
+            <div class="row-form" style="margin-top:0;">
+              <input class="text-input" id="newTopicInput" placeholder="New topic name..." style="flex:1;min-width:200px;" />
+              <button class="btn primary" id="addTopicBtn">Add Topic</button>
+            </div>
+            ${topicCards}
           </div>
-          <div class="field-grid">
-            <label class="field-label">Web App /exec URL
-              <input class="text-input" id="syncUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(syncCfg.url)}" />
-            </label>
-            <label class="field-label">Shared Secret Key
-              <input class="text-input" id="syncKeyInput" type="password" placeholder="SYNC_KEY" value="${escapeHtml(syncCfg.key)}" />
-            </label>
-          </div>
-          <div class="row-form">
-            <button class="btn primary" id="saveSyncBtn">Save &amp; Sync Now</button>
-            <button class="btn" id="pullSyncBtn">Pull Only</button>
-            <span style="font-size:12px;color:var(--muted);">Status: ${escapeHtml(syncCfg.lastStatus)} · Last: ${escapeHtml(lastSyncLabel)}</span>
-          </div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>Appearance</h3>
-          <div class="field-grid">
-            <label class="field-label">Theme Mode
-              <select class="select-input" id="appearanceSelect">
-                <option value="auto" ${s.appearanceMode === "auto" ? "selected" : ""}>Automatic (Sunset – Sunrise)</option>
-                <option value="light" ${s.appearanceMode === "light" ? "selected" : ""}>Light</option>
-                <option value="dark" ${s.appearanceMode === "dark" ? "selected" : ""}>Dark</option>
-              </select>
-            </label>
-            <label class="field-label">Latitude<input class="text-input" id="latInput" type="number" step="0.0001" value="${Number(s.latitude ?? 41.3874)}" /></label>
-            <label class="field-label">Longitude<input class="text-input" id="lonInput" type="number" step="0.0001" value="${Number(s.longitude ?? 2.1686)}" /></label>
-          </div>
-          <div class="row-form"><button class="btn" id="useGeoBtn">Use Current Location</button></div>
-        </div>
+        <details class="card settings-section" open>
+          <summary>Suggested Sources</summary>
+          <div class="section-body">${suggestedHtml}</div>
+        </details>
 
-        <div class="card">
-          <h3>Timezone, Reader &amp; Scroll Behavior</h3>
-          <div class="field-grid">
-            <label class="field-label">Timezone<select class="select-input" id="tzSelect">${tzOptions}</select></label>
-            <label class="field-label">Default Interval (minutes)<input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" /></label>
+        <details class="card settings-section" open>
+          <summary>Appearance</summary>
+          <div class="section-body">
+            <div class="field-grid" style="margin-top:0;">
+              <label class="field-label">Theme Mode
+                <select class="select-input" id="appearanceSelect">
+                  <option value="auto" ${s.appearanceMode === "auto" ? "selected" : ""}>Automatic (Sunset – Sunrise)</option>
+                  <option value="light" ${s.appearanceMode === "light" ? "selected" : ""}>Light</option>
+                  <option value="dark" ${s.appearanceMode === "dark" ? "selected" : ""}>Dark</option>
+                </select>
+              </label>
+              <label class="field-label">Latitude<input class="text-input" id="latInput" type="number" step="0.0001" value="${Number(s.latitude ?? 41.3874)}" /></label>
+              <label class="field-label">Longitude<input class="text-input" id="lonInput" type="number" step="0.0001" value="${Number(s.longitude ?? 2.1686)}" /></label>
+            </div>
+            <div class="row-form" style="margin-top:0;"><button class="btn" id="useGeoBtn">Use Current Location</button></div>
           </div>
-          <div class="row-form">
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
-            </label>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view (${BOTTOM_DWELL_MS}ms bottom dwell)
-            </label>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-              <input type="checkbox" id="fullTextCheckbox" ${s.fullTextExtraction ? "checked" : ""} /> Fetch full article text in reader pane
-            </label>
-          </div>
-          <div class="field-grid" style="margin-top:10px;">
-            <label class="field-label">Custom Incognito Scheme<input class="text-input" id="incognitoSchemeInput" value="${escapeHtml(s.incognitoScheme || "pulse-incognito://")}" /></label>
-          </div>
-          <div class="row-form"><button class="btn primary" id="saveSettingsBtn">Save Settings</button></div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>Time-of-Day Refresh Windows</h3>
-          ${windowsHtml}
-          <div class="field-grid" style="margin-top:12px;">
-            <label class="field-label">Label<input class="text-input" id="winLabel" placeholder="Overnight" /></label>
-            <label class="field-label">Start (HH:MM)<input class="text-input" id="winStart" type="time" value="23:00" /></label>
-            <label class="field-label">End (HH:MM)<input class="text-input" id="winEnd" type="time" value="07:00" /></label>
-            <label class="field-label">Interval (min)<input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" /></label>
+        <details class="card settings-section" open>
+          <summary>Timezone, Reader &amp; Scroll Behavior</summary>
+          <div class="section-body">
+            <div class="field-grid" style="margin-top:0;">
+              <label class="field-label">Timezone<select class="select-input" id="tzSelect">${tzOptions}</select></label>
+              <label class="field-label">Default Interval (minutes)<input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" /></label>
+            </div>
+            <div class="row-form" style="margin-top:0;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="autoRefreshCheckbox" ${s.autoRefreshEnabled ? "checked" : ""} /> Enable automatic timeline refresh
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view (${BOTTOM_DWELL_MS}ms bottom dwell)
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="fullTextCheckbox" ${s.fullTextExtraction ? "checked" : ""} /> Fetch full article text in reader pane
+              </label>
+            </div>
+            <div class="field-grid" style="margin-top:0;">
+              <label class="field-label">Custom Incognito Scheme<input class="text-input" id="incognitoSchemeInput" value="${escapeHtml(s.incognitoScheme || "pulse-incognito://")}" /></label>
+            </div>
+            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="saveSettingsBtn">Save Settings</button></div>
           </div>
-          <div class="row-form"><button class="btn primary" id="addWindowBtn">Add Time Window</button></div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>Manage Topics &amp; Sources</h3>
-          <div class="row-form">
-            <input class="text-input" id="newTopicInput" placeholder="New topic name..." style="flex:1;min-width:200px;" />
-            <button class="btn primary" id="addTopicBtn">Add Topic</button>
+        <details class="card settings-section">
+          <summary>Time-of-Day Refresh Windows</summary>
+          <div class="section-body">
+            ${windowsHtml}
+            <div class="field-grid" style="margin-top:0;">
+              <label class="field-label">Label<input class="text-input" id="winLabel" placeholder="Overnight" /></label>
+              <label class="field-label">Start (HH:MM)<input class="text-input" id="winStart" type="time" value="23:00" /></label>
+              <label class="field-label">End (HH:MM)<input class="text-input" id="winEnd" type="time" value="07:00" /></label>
+              <label class="field-label">Interval (min)<input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" /></label>
+            </div>
+            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="addWindowBtn">Add Time Window</button></div>
           </div>
-        </div>
-        ${topicCards}
+        </details>
 
-        <div class="card">
-          <h3>Suggested Sources</h3>
-          ${suggestedHtml}
-        </div>
-
-        <div class="card">
-          <h3>Backup &amp; Restore</h3>
-          <div class="row-form">
-            <button class="btn" id="exportJsonBtn">Export JSON</button>
-            <button class="btn" id="importJsonBtn">Import JSON</button>
-            <button class="btn" id="resetColWidthsBtn">Reset Column Widths</button>
-            <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
+        <details class="card settings-section">
+          <summary>Cross-Device Read Sync (Apps Script)</summary>
+          <div class="section-body">
+            <div class="row-form" style="margin-top:0;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="syncEnabledCheckbox" ${syncCfg.enabled ? "checked" : ""} /> Enable cross-device read sync (excluded from JSON export)
+              </label>
+            </div>
+            <div class="field-grid" style="margin-top:0;">
+              <label class="field-label">Web App /exec URL
+                <input class="text-input" id="syncUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(syncCfg.url)}" />
+              </label>
+              <label class="field-label">Shared Secret Key
+                <input class="text-input" id="syncKeyInput" type="password" placeholder="SYNC_KEY" value="${escapeHtml(syncCfg.key)}" />
+              </label>
+            </div>
+            <div class="row-form" style="margin-top:0;">
+              <button class="btn primary" id="saveSyncBtn">Save &amp; Sync Now</button>
+              <button class="btn" id="pullSyncBtn">Pull Only</button>
+              <span style="font-size:12px;color:var(--muted);">Status: ${escapeHtml(syncCfg.lastStatus)} · Last: ${escapeHtml(lastSyncLabel)}</span>
+            </div>
           </div>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>About</h3>
-          <div class="kv-grid">
-            <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
-            <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
-            <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel + optional Apps Script</span>
-            <span class="kv-key">X Integration</span><span>Parked (RSS feeds active)</span>
+        <details class="card settings-section">
+          <summary>About &amp; Backup</summary>
+          <div class="section-body">
+            <div class="kv-grid">
+              <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
+              <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
+              <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel + optional Apps Script</span>
+              <span class="kv-key">X Integration</span><span>Parked (RSS feeds active)</span>
+            </div>
+            <div class="row-form" style="margin-top:0;">
+              <button class="btn" id="exportJsonBtn">Export JSON</button>
+              <button class="btn" id="importJsonBtn">Import JSON</button>
+              <button class="btn" id="resetColWidthsBtn">Reset Column Widths</button>
+              <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
+            </div>
           </div>
-        </div>
+        </details>
       `;
 
       document.getElementById("saveSyncBtn").onclick = async () => {
