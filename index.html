@@ -62,7 +62,6 @@
     a { color: inherit; text-decoration: none; }
     button, input, select { font: inherit; color: inherit; }
 
-    /* 3-column Reeder-style layout: Sidebar | Timeline | Reader Pane */
     .app {
       display: grid;
       grid-template-columns: 270px minmax(340px, 440px) minmax(0, 1fr);
@@ -99,7 +98,6 @@
     .nav-btn.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
     .count-pill { font-size: 11px; opacity: 0.75; flex-shrink: 0; }
 
-    /* Nested sources under topics */
     .topic-block { display: flex; flex-direction: column; gap: 2px; }
     .topic-sources { display: flex; flex-direction: column; gap: 1px; padding-left: 14px; border-left: 1px solid var(--border); margin-left: 10px; margin-bottom: 4px; }
     .source-btn {
@@ -168,7 +166,6 @@
     .post-thumb { margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
     .post-thumb img { display: block; width: 100%; max-height: 150px; object-fit: cover; }
 
-    /* Right column: Reeder-style Reading Pane */
     .reader {
       background: var(--panel);
       position: sticky;
@@ -199,11 +196,15 @@
       padding: 28px 32px 64px;
     }
     .reader-meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
-    .reader-title { font-size: 26px; font-weight: 750; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 18px; }
+    .reader-status { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .reader-title { font-size: 26px; font-weight: 750; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 14px; }
     .reader-hero { margin: 0 0 22px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--panel-2); }
     .reader-hero img { display: block; width: 100%; max-height: 380px; object-fit: cover; }
-    .reader-body { font-size: 16.5px; line-height: 1.7; color: var(--text); word-wrap: break-word; }
+    .reader-body { font-size: 16.5px; line-height: 1.72; color: var(--text); word-wrap: break-word; }
     .reader-body p { margin: 0 0 16px; }
+    .reader-body h2, .reader-body h3 { margin: 24px 0 10px; line-height: 1.3; }
+    .reader-body ul, .reader-body ol { margin: 0 0 16px; padding-left: 24px; }
+    .reader-body blockquote { margin: 16px 0; padding: 4px 16px; border-left: 3px solid var(--border); color: var(--muted); }
     .reader-body img { max-width: 100%; height: auto; border-radius: 10px; margin: 12px 0; }
     .reader-body a { color: #2563eb; text-decoration: underline; }
     [data-theme="dark"] .reader-body a { color: #60a5fa; }
@@ -334,9 +335,10 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.3.0";
+    const BUILD_VERSION = "v4.4.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
+    const ARTICLE_CACHE_KEY = "pulse_article_cache_v1";
     const SYNC_CHANNEL_NAME = "pulse_sync_v4";
     const BOTTOM_DWELL_MS = 1500;
 
@@ -348,6 +350,7 @@
       nightStart: "21:00",
       nightEnd: "07:00",
       scrollMarkRead: true,
+      fullTextExtraction: true,
       incognitoScheme: "pulse-incognito://",
       refreshWindows: [
         { id: "w-night", label: "Overnight", start: "23:00", end: "07:00", intervalMinutes: 60 }
@@ -455,11 +458,11 @@
 
     function sanitizeHtml(rawHtml) {
       const doc = new DOMParser().parseFromString(String(rawHtml || ""), "text/html");
-      doc.querySelectorAll("script, style, iframe, object, embed, form, input, button").forEach(el => el.remove());
+      doc.querySelectorAll("script, style, iframe, object, embed, form, input, button, nav, footer, aside").forEach(el => el.remove());
       doc.querySelectorAll("*").forEach(el => {
         Array.from(el.attributes).forEach(attr => {
           const name = attr.name.toLowerCase();
-          if (name.startsWith("on") || name === "style") el.removeAttribute(attr.name);
+          if (name.startsWith("on") || name === "style" || name === "class" || name === "id") el.removeAttribute(attr.name);
         });
         if (el.tagName === "A") {
           const href = el.getAttribute("href") || "";
@@ -475,6 +478,97 @@
         }
       });
       return doc.body.innerHTML;
+    }
+
+    function markdownToSafeHtml(md) {
+      const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+      const out = [];
+      let inList = false;
+
+      const inlineFormat = text => {
+        let s = escapeHtml(text);
+        s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        return s;
+      };
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) {
+          if (inList) { out.push("</ul>"); inList = false; }
+          continue;
+        }
+        if (/^(Title:|URL Source:|Markdown Content:|Published Time:)/i.test(line)) continue;
+        if (/^!\[[^\]]*\]\(https?:\/\/[^\s)]+\)/.test(line)) continue;
+
+        if (/^[-*]\s+/.test(line)) {
+          if (!inList) { out.push("<ul>"); inList = true; }
+          out.push(`<li>${inlineFormat(line.replace(/^[-*]\s+/, ""))}</li>`);
+          continue;
+        }
+        if (inList) { out.push("</ul>"); inList = false; }
+
+        if (/^###\s+/.test(line)) out.push(`<h3>${inlineFormat(line.replace(/^###\s+/, ""))}</h3>`);
+        else if (/^##?\s+/.test(line)) out.push(`<h2>${inlineFormat(line.replace(/^##?\s+/, ""))}</h2>`);
+        else if (/^>\s+/.test(line)) out.push(`<blockquote>${inlineFormat(line.replace(/^>\s+/, ""))}</blockquote>`);
+        else out.push(`<p>${inlineFormat(line)}</p>`);
+      }
+      if (inList) out.push("</ul>");
+      return sanitizeHtml(out.join("\n"));
+    }
+
+    function loadArticleCache() {
+      try {
+        return JSON.parse(sessionStorage.getItem(ARTICLE_CACHE_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveArticleCache(cache) {
+      try {
+        const keys = Object.keys(cache);
+        if (keys.length > 80) {
+          for (const k of keys.slice(0, keys.length - 80)) delete cache[k];
+        }
+        sessionStorage.setItem(ARTICLE_CACHE_KEY, JSON.stringify(cache));
+      } catch {}
+    }
+
+    const articleCache = loadArticleCache();
+    const articleInflight = new Map();
+
+    async function fetchFullArticleHtml(post, force = false) {
+      if (!post || !/^https?:\/\//i.test(post.url)) return null;
+      const cacheKey = post.url;
+      if (!force && articleCache[cacheKey]) return articleCache[cacheKey];
+      if (!force && articleInflight.has(cacheKey)) return articleInflight.get(cacheKey);
+
+      const promise = (async () => {
+        try {
+          const readerUrl = `https://r.jina.ai/${post.url}`;
+          const res = await fetch(readerUrl, {
+            headers: { "Accept": "text/plain" }
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          const html = markdownToSafeHtml(text);
+          if (html && html.replace(/<[^>]+>/g, "").trim().length > 180) {
+            articleCache[cacheKey] = html;
+            saveArticleCache(articleCache);
+            return html;
+          }
+          return null;
+        } catch {
+          return null;
+        } finally {
+          articleInflight.delete(cacheKey);
+        }
+      })();
+
+      articleInflight.set(cacheKey, promise);
+      return promise;
     }
 
     function extractImageFromItem(item) {
@@ -572,6 +666,7 @@
     let seenInViewport = new Set();
     let scrollReadyAt = Date.now() + 1200;
     let bottomReadTimer = null;
+    let readerRenderToken = 0;
     const syncChannel = ("BroadcastChannel" in window) ? new BroadcastChannel(SYNC_CHANNEL_NAME) : null;
 
     function normalizeState(parsed) {
@@ -788,7 +883,6 @@
       document.getElementById("toggleHideMedia").classList.toggle("primary", state.hideMedia);
       document.getElementById("searchInput").value = state.search;
 
-      // Render nested Topics -> Sources in left sidebar
       const topicNav = document.getElementById("topicNav");
       topicNav.innerHTML = "";
       Object.entries(state.topics).forEach(([topic, sources]) => {
@@ -973,7 +1067,7 @@
       evaluateScrolledPastPosts();
     }
 
-    function renderReader(visiblePosts) {
+    async function renderReader(visiblePosts) {
       const pane = document.getElementById("readerPane");
       const post = posts.find(p => p.id === state.selectedPostId) || visiblePosts[0] || null;
       if (!post) {
@@ -981,15 +1075,21 @@
         return;
       }
 
+      const token = ++readerRenderToken;
       const isRead = state.readIds.includes(post.id);
       const pubText = post.publishedLabel || formatPublishedDateTime(post.pubMs, state.settings.timezone);
       const showHero = !state.hideMedia && Boolean(post.image);
-      const bodyHtml = post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+      const cachedFull = articleCache[post.url] || null;
+      const feedPlainLen = (post.contentHtml || "").replace(/<[^>]+>/g, "").trim().length;
+      const hasRichFeedBody = feedPlainLen > Math.max(280, (post.summary || "").length + 120);
+      const initialBody = cachedFull || post.contentHtml || `<p>${escapeHtml(post.summary || "No preview text provided by this feed.")}</p>`;
+      const shouldExtract = Boolean(state.settings.fullTextExtraction && !cachedFull && !hasRichFeedBody && /^https?:\/\//i.test(post.url));
 
       pane.innerHTML = `
         <div class="reader-toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn primary" id="readerIncognitoBtn">Open Incognito</button>
+            <button class="btn" id="readerReloadFullBtn">Reload Full Text</button>
             <button class="btn" id="readerCopyCmdBtn">Copy Incognito Cmd</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1007,37 +1107,77 @@
             ${isRead ? `<span>• Read</span>` : ""}
           </div>
           <h2 class="reader-title">${escapeHtml(post.title)}</h2>
+          <div class="reader-status" id="readerStatus">${
+            cachedFull
+              ? "Full article text (cached)"
+              : shouldExtract
+                ? "Fetching full article text from source..."
+                : "Feed content"
+          }</div>
           ${showHero ? `
             <div class="reader-hero">
               <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.imageAlt || post.title)}" onerror="this.closest('.reader-hero').style.display='none'" />
             </div>
           ` : ""}
-          <div class="reader-body">${bodyHtml}</div>
+          <div class="reader-body" id="readerBody">${initialBody}</div>
         </article>
       `;
 
-      document.getElementById("readerIncognitoBtn").onclick = () => openInIncognitoAttempt(post.url, post.id);
-      document.getElementById("readerCopyCmdBtn").onclick = async () => {
-        await navigator.clipboard?.writeText(`open -na "Google Chrome" --args --incognito "${post.url}"`);
-        showToast("Copied macOS Incognito command");
+      const bindToolbar = currentPost => {
+        document.getElementById("readerIncognitoBtn").onclick = () => openInIncognitoAttempt(currentPost.url, currentPost.id);
+        document.getElementById("readerCopyCmdBtn").onclick = async () => {
+          await navigator.clipboard?.writeText(`open -na "Google Chrome" --args --incognito "${currentPost.url}"`);
+          showToast("Copied macOS Incognito command");
+        };
+        document.getElementById("readerToggleReadBtn").onclick = () => {
+          const readNow = state.readIds.includes(currentPost.id);
+          state.readIds = readNow ? state.readIds.filter(x => x !== currentPost.id) : [...state.readIds, currentPost.id];
+          saveState();
+          render(false);
+        };
+        document.getElementById("readerHideBtn").onclick = () => {
+          if (!state.hiddenIds.includes(currentPost.id)) state.hiddenIds.push(currentPost.id);
+          saveState();
+          showToast("Hidden from timeline");
+          render(true);
+        };
+        document.getElementById("readerMuteBtn").onclick = () => {
+          if (!state.mutedSources.includes(currentPost.source)) state.mutedSources.push(currentPost.source);
+          saveState();
+          showToast(`Muted ${currentPost.source}`);
+          render(true);
+        };
+        document.getElementById("readerReloadFullBtn").onclick = async () => {
+          const statusEl = document.getElementById("readerStatus");
+          const bodyEl = document.getElementById("readerBody");
+          if (statusEl) statusEl.textContent = "Fetching full article text from source...";
+          const extracted = await fetchFullArticleHtml(currentPost, true);
+          if (token !== readerRenderToken) return;
+          if (extracted && bodyEl) {
+            bodyEl.innerHTML = extracted;
+            if (statusEl) statusEl.textContent = "Full article text (refreshed)";
+            showToast("Loaded full article text");
+          } else {
+            if (statusEl) statusEl.textContent = "Source blocked full-text extraction; showing RSS summary";
+            showToast("Could not extract full text");
+          }
+        };
       };
-      document.getElementById("readerToggleReadBtn").onclick = () => {
-        state.readIds = isRead ? state.readIds.filter(x => x !== post.id) : [...state.readIds, post.id];
-        saveState();
-        render(false);
-      };
-      document.getElementById("readerHideBtn").onclick = () => {
-        if (!state.hiddenIds.includes(post.id)) state.hiddenIds.push(post.id);
-        saveState();
-        showToast("Hidden from timeline");
-        render(true);
-      };
-      document.getElementById("readerMuteBtn").onclick = () => {
-        if (!state.mutedSources.includes(post.source)) state.mutedSources.push(post.source);
-        saveState();
-        showToast(`Muted ${post.source}`);
-        render(true);
-      };
+
+      bindToolbar(post);
+
+      if (shouldExtract) {
+        const extracted = await fetchFullArticleHtml(post, false);
+        if (token !== readerRenderToken) return;
+        const statusEl = document.getElementById("readerStatus");
+        const bodyEl = document.getElementById("readerBody");
+        if (extracted && bodyEl) {
+          bodyEl.innerHTML = extracted;
+          if (statusEl) statusEl.textContent = "Full article text (extracted)";
+        } else if (statusEl) {
+          statusEl.textContent = "Source blocked full-text extraction; showing RSS summary";
+        }
+      }
     }
 
     function evaluateScrolledPastPosts() {
@@ -1113,7 +1253,7 @@
 
       container.innerHTML = `
         <div class="card">
-          <h3>Timezone, Theme &amp; Scroll Behavior</h3>
+          <h3>Timezone, Theme, Reader &amp; Scroll Behavior</h3>
           <div class="field-grid">
             <label class="field-label">Timezone<select class="select-input" id="tzSelect">${tzOptions}</select></label>
             <label class="field-label">Default Interval (minutes)<input class="text-input" id="defaultIntervalInput" type="number" min="1" max="1440" value="${Number(s.defaultIntervalMinutes) || 15}" /></label>
@@ -1124,6 +1264,9 @@
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
               <input type="checkbox" id="scrollMarkReadCheckbox" ${s.scrollMarkRead ? "checked" : ""} /> Grey out &amp; mark read as scrolled out of view (${BOTTOM_DWELL_MS}ms bottom dwell)
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="fullTextCheckbox" ${s.fullTextExtraction ? "checked" : ""} /> Fetch full article text in right reader pane (when RSS only gives a summary)
             </label>
           </div>
           <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
@@ -1173,6 +1316,7 @@
         state.settings.defaultIntervalMinutes = Math.max(1, Number(document.getElementById("defaultIntervalInput").value) || 15);
         state.settings.autoRefreshEnabled = document.getElementById("autoRefreshCheckbox").checked;
         state.settings.scrollMarkRead = document.getElementById("scrollMarkReadCheckbox").checked;
+        state.settings.fullTextExtraction = document.getElementById("fullTextCheckbox").checked;
         state.settings.nightStart = document.getElementById("nightStartInput").value || "21:00";
         state.settings.nightEnd = document.getElementById("nightEndInput").value || "07:00";
         state.settings.autoNightTheme = document.getElementById("autoNightThemeCheckbox").checked;
