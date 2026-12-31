@@ -2405,7 +2405,7 @@
             </div>
             <div class="row-form" style="margin-top:0;">
               <button class="btn primary" id="saveSyncBtn">Save &amp; Sync Now</button>
-              <button class="btn" id="pullSyncBtn">Pull Only</button>
+              <button class="btn" id="enableBadgePermBtn" type="button">Enable iOS Badge</button>
               <span style="font-size:13.5px;color:var(--muted);">Status: ${escapeHtml(syncCfg.lastStatus)} · Last: ${escapeHtml(lastSyncLabel)}</span>
             </div>
           </div>
@@ -2740,6 +2740,12 @@
       return result;
     }
 
+    document.getElementById("enableBadgePermBtn")?.addEventListener("click", async () => {
+  const status = await enableIosBadgePermission();
+  showToast(`Badge permission: ${status}`);
+});
+
+    
   </script>
 </body>
 </html>
