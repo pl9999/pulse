@@ -551,7 +551,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.15.0";
+    const BUILD_VERSION = "v4.16.0";
     const BUILD_DATE = "2026-12-30";
     const STORAGE_KEY = "pulse_state_v4";
     const SYNC_CFG_KEY = "pulse_sync_v1";
@@ -610,7 +610,8 @@
       settings: structuredClone(DEFAULT_SETTINGS),
       refreshCount: 0,
       lastRefreshedAt: Date.now(),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      configUpdatedAt: 0
     };
 
     const SUGGESTED_SOURCES = [
@@ -679,6 +680,72 @@
       const next = { ...getSyncConfig(), ...cfg };
       localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(next));
       return next;
+    }
+
+    function buildSyncableConfig() {
+      return {
+        configUpdatedAt: Number(state.configUpdatedAt) || Date.now(),
+        topics: state.topics,
+        feedUrls: state.feedUrls || {},
+        selectedTopics: state.selectedTopics || [],
+        collapsedTopics: state.collapsedTopics || [],
+        mutedSources: state.mutedSources || [],
+        mutedKeywords: state.mutedKeywords || [],
+        hiddenIds: state.hiddenIds || [],
+        hideRead: Boolean(state.hideRead),
+        hideMedia: Boolean(state.hideMedia),
+        settings: {
+          timezone: state.settings.timezone,
+          latitude: state.settings.latitude,
+          longitude: state.settings.longitude,
+          autoRefreshEnabled: Boolean(state.settings.autoRefreshEnabled),
+          defaultIntervalMinutes: Number(state.settings.defaultIntervalMinutes) || 15,
+          appearanceMode: state.settings.appearanceMode || "auto",
+          scrollMarkRead: Boolean(state.settings.scrollMarkRead),
+          fullTextExtraction: Boolean(state.settings.fullTextExtraction),
+          incognitoScheme: state.settings.incognitoScheme || "pulse-incognito://",
+          refreshWindows: Array.isArray(state.settings.refreshWindows) ? state.settings.refreshWindows : []
+        }
+      };
+    }
+
+    function applyRemoteConfig(remoteCfg) {
+      if (!remoteCfg || typeof remoteCfg !== "object") return false;
+      const remoteTs = Number(remoteCfg.configUpdatedAt) || 0;
+      const localTs = Number(state.configUpdatedAt) || 0;
+      if (remoteTs <= localTs) return false;
+
+      const localUiSections = Array.isArray(state.settings.openSettingsSections)
+        ? [...state.settings.openSettingsSections]
+        : [...DEFAULT_OPEN_SETTINGS_SECTIONS];
+      const localTopicsCollapsed = Boolean(state.settings.topicsSectionCollapsed);
+
+      const merged = normalizeState({
+        ...state,
+        topics: remoteCfg.topics || state.topics,
+        feedUrls: remoteCfg.feedUrls || state.feedUrls,
+        selectedTopics: remoteCfg.selectedTopics || state.selectedTopics,
+        collapsedTopics: remoteCfg.collapsedTopics || state.collapsedTopics,
+        mutedSources: remoteCfg.mutedSources || state.mutedSources,
+        mutedKeywords: remoteCfg.mutedKeywords || state.mutedKeywords,
+        hiddenIds: remoteCfg.hiddenIds || state.hiddenIds,
+        hideRead: remoteCfg.hideRead ?? state.hideRead,
+        hideMedia: remoteCfg.hideMedia ?? state.hideMedia,
+        configUpdatedAt: remoteTs,
+        settings: {
+          ...state.settings,
+          ...(remoteCfg.settings || {}),
+          openSettingsSections: localUiSections,
+          topicsSectionCollapsed: localTopicsCollapsed
+        }
+      });
+
+      state = merged;
+      Object.assign(FEED_SOURCES, state.feedUrls || {});
+      posts = posts.map(p => ({ ...p, publishedLabel: formatPublishedDateTime(p.pubMs, state.settings.timezone) }));
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
     }
 
     function getTimezones() {
@@ -1079,6 +1146,7 @@
         hiddenIds: Array.isArray(parsed?.hiddenIds) ? parsed.hiddenIds : [],
         mutedSources: Array.isArray(parsed?.mutedSources) ? parsed.mutedSources : [],
         mutedKeywords: Array.isArray(parsed?.mutedKeywords) ? parsed.mutedKeywords : [],
+        configUpdatedAt: Number(parsed?.configUpdatedAt) || 0,
         settings: {
           ...structuredClone(DEFAULT_SETTINGS),
           ...((parsed && parsed.settings) || {}),
@@ -1133,8 +1201,10 @@
         mergedRead = Array.from(new Set([...state.readIds, ...norm.readIds]));
       }
 
+      const useRemoteConfig = (Number(norm.configUpdatedAt) || 0) > (Number(state.configUpdatedAt) || 0);
+
       state = {
-        ...norm,
+        ...(useRemoteConfig ? norm : state),
         readIds: mergedRead.slice(-2000),
         resetAt: Math.max(incomingReset, localReset),
         selectedPostId: state.selectedPostId || norm.selectedPostId,
@@ -1147,8 +1217,9 @@
       render(false);
     }
 
-    function saveState(broadcast = true, pushCloud = true) {
+    function saveState(broadcast = true, pushCloud = true, syncConfig = false) {
       state.updatedAt = Date.now();
+      if (syncConfig) state.configUpdatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       if (broadcast && syncChannel) {
         syncChannel.postMessage({
@@ -1156,15 +1227,16 @@
           updatedAt: state.updatedAt,
           readIds: state.readIds,
           resetAt: state.resetAt,
+          configUpdatedAt: state.configUpdatedAt,
           state
         });
       }
       if (pushCloud) {
-        syncCloudReadStates("push", false);
+        syncCloudState(syncConfig ? "both" : "push", false, syncConfig);
       }
     }
 
-    async function syncCloudReadStates(direction = "both", notify = false) {
+    async function syncCloudState(direction = "both", notify = false, includeConfig = true) {
       const cfg = getSyncConfig();
       if (!cfg.enabled || !cfg.url || !cfg.key || syncInFlight) return;
       syncInFlight = true;
@@ -1195,6 +1267,10 @@
               }
             }
 
+            if (applyRemoteConfig(json.data.config)) {
+              changedFromCloud = true;
+            }
+
             if (changedFromCloud) {
               state.updatedAt = Date.now();
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1204,19 +1280,23 @@
         }
 
         if (direction === "push" || direction === "both") {
+          const payload = {
+            readIds: state.readIds,
+            resetAt: state.resetAt,
+            updatedAt: Date.now()
+          };
+          if (includeConfig) {
+            payload.config = buildSyncableConfig();
+          }
           await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
-              readIds: state.readIds,
-              resetAt: state.resetAt,
-              updatedAt: Date.now()
-            })
+            body: JSON.stringify(payload)
           });
         }
 
         setSyncConfig({ lastSyncedAt: Date.now(), lastStatus: "Synced" });
-        if (notify) showToast(changedFromCloud ? "Pulled & synced read status" : "Cloud sync complete");
+        if (notify) showToast(changedFromCloud ? "Pulled & synced reads + settings" : "Cloud sync complete");
       } catch {
         setSyncConfig({ lastStatus: "Offline / Error" });
         if (notify) showToast("Cloud sync failed");
@@ -1231,7 +1311,7 @@
         const incoming = event.data?.state;
         if (!incoming) return;
         mergeIncomingState(incoming);
-        showToast("Synced read status");
+        showToast("Synced state");
       };
     }
 
@@ -1239,7 +1319,7 @@
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
         mergeIncomingState(JSON.parse(event.newValue));
-        showToast("Synced read status");
+        showToast("Synced state");
       } catch {}
     });
 
@@ -1249,7 +1329,7 @@
         if ((latest.updatedAt || 0) > (state.updatedAt || 0)) {
           mergeIncomingState(latest);
         }
-        syncCloudReadStates("pull", false);
+        syncCloudState("pull", false, true);
       }
     });
 
@@ -1318,7 +1398,7 @@
             handle.classList.remove("dragging");
             handle.removeEventListener("pointermove", onMove);
             handle.removeEventListener("pointerup", onUp);
-            saveState(false, false);
+            saveState(false, false, false);
           };
           handle.addEventListener("pointermove", onMove);
           handle.addEventListener("pointerup", onUp);
@@ -1326,7 +1406,7 @@
         handle.addEventListener("dblclick", () => {
           state.colWidths[key] = DEFAULT_COL_WIDTHS[key];
           applyColumnWidths();
-          saveState(false, false);
+          saveState(false, false, false);
           showToast(`Reset ${key} width`);
         });
       };
@@ -1427,11 +1507,11 @@
         FEED_SOURCES[nextName] = nextUrl;
       }
 
-      saveState(true, false);
+      saveState(true, true, true);
       closeFeedPopover();
       render(false);
       if (urlChanged) {
-        showToast(`Saved ${nextName} — refreshing feed`);
+        showToast(`Saved ${nextName} — syncing & refreshing`);
         triggerRefresh("Feed URL update");
       } else {
         showToast(`Renamed feed to ${nextName}`);
@@ -1448,7 +1528,7 @@
 
     document.getElementById("toggleTopicsSectionBtn").onclick = () => {
       state.settings.topicsSectionCollapsed = !state.settings.topicsSectionCollapsed;
-      saveState(false, false);
+      saveState(false, false, false);
       render(false);
     };
 
@@ -1565,6 +1645,7 @@
       isLoadingFeeds = true;
       updateCountdown();
 
+      await syncCloudState("pull", false, true);
       const [rssItems, xItems] = await Promise.all([fetchLiveRssPosts(), fetchXPosts()]);
       const combined = [...xItems, ...rssItems].sort((a, b) => (b.pubMs || 0) - (a.pubMs || 0));
       if (combined.length > 0) posts = combined;
@@ -1572,9 +1653,8 @@
       state.lastRefreshedAt = Date.now();
       state.refreshCount = (state.refreshCount || 0) + 1;
       isLoadingFeeds = false;
-      saveState(true, false);
+      saveState(true, false, false);
       render(true);
-      await syncCloudReadStates("pull", false);
       showToast(`${reason} refresh complete`);
     }
 
@@ -1622,7 +1702,7 @@
           state.collapsedTopics = isCollapsed
             ? state.collapsedTopics.filter(t => t !== topic)
             : [...state.collapsedTopics, topic];
-          saveState(false, false);
+          saveState(false, false, false);
           render(false);
         };
         row.appendChild(caret);
@@ -1636,7 +1716,7 @@
           state.view = "timeline";
           state.activeTopic = topic;
           state.activeSource = null;
-          saveState(false, false);
+          saveState(false, false, false);
           setDrawerOpen(false);
           render(true);
         };
@@ -1659,7 +1739,7 @@
             state.view = "timeline";
             state.activeTopic = topic;
             state.activeSource = src;
-            saveState(false, false);
+            saveState(false, false, false);
             setDrawerOpen(false);
             render(true);
           };
@@ -1706,7 +1786,7 @@
         btn.onclick = () => {
           state.view = v;
           if (isAll) { state.activeTopic = "__ALL__"; state.activeSource = null; }
-          saveState(false, false);
+          saveState(false, false, false);
           setDrawerOpen(false);
           render(true);
         };
@@ -1729,7 +1809,7 @@
           chip.textContent = topic;
           chip.onclick = () => {
             state.selectedTopics = active ? state.selectedTopics.filter(t => t !== topic) : [...state.selectedTopics, topic];
-            saveState(true, false); render(true);
+            saveState(true, true, true); render(true);
           };
           chipsEl.appendChild(chip);
         });
@@ -1913,12 +1993,12 @@
       activeContainer.querySelector("#readerHideBtn").onclick = () => {
         if (!state.hiddenIds.includes(post.id)) state.hiddenIds.push(post.id);
         mobileReaderOpen = false;
-        saveState(true, false); showToast("Hidden from timeline"); render(true);
+        saveState(true, true, true); showToast("Hidden from timeline"); render(true);
       };
       activeContainer.querySelector("#readerMuteBtn").onclick = () => {
         if (!state.mutedSources.includes(post.source)) state.mutedSources.push(post.source);
         mobileReaderOpen = false;
-        saveState(true, false); showToast(`Muted ${post.source}`); render(true);
+        saveState(true, true, true); showToast(`Muted ${post.source}`); render(true);
       };
       activeContainer.querySelector("#readerReloadFullBtn").onclick = async () => {
         const statusEl = activeContainer.querySelector("#readerStatus");
@@ -2134,11 +2214,11 @@
         </details>
 
         <details class="card settings-section" data-section-id="cloud-sync" ${isOpen("cloud-sync")}>
-          <summary>Cross-Device Read Sync (Apps Script)</summary>
+          <summary>Cross-Device Sync (Apps Script)</summary>
           <div class="section-body">
             <div class="row-form" style="margin-top:0;">
               <label class="checkbox-label">
-                <input type="checkbox" id="syncEnabledCheckbox" ${syncCfg.enabled ? "checked" : ""} /> Enable cross-device read sync (excluded from JSON export)
+                <input type="checkbox" id="syncEnabledCheckbox" ${syncCfg.enabled ? "checked" : ""} /> Sync reads, topics, feed URLs &amp; settings (secrets excluded from JSON export)
               </label>
             </div>
             <div class="field-grid" style="margin-top:0;">
@@ -2163,7 +2243,7 @@
             <div class="kv-grid">
               <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
               <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
-              <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel + optional Apps Script</span>
+              <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel + Apps Script (reads &amp; config)</span>
               <span class="kv-key">X Integration</span><span>Parked (RSS feeds active)</span>
             </div>
             <div class="row-form" style="margin-top:0;">
@@ -2183,7 +2263,7 @@
           if (det.open) next.add(id);
           else next.delete(id);
           state.settings.openSettingsSections = Array.from(next);
-          saveState(false, false);
+          saveState(false, false, false);
         });
       });
 
@@ -2193,7 +2273,7 @@
           url: document.getElementById("syncUrlInput").value.trim(),
           key: document.getElementById("syncKeyInput").value.trim()
         });
-        await syncCloudReadStates("both", true);
+        await syncCloudState("both", true, true);
       };
       document.getElementById("pullSyncBtn").onclick = async () => {
         setSyncConfig({
@@ -2201,7 +2281,7 @@
           url: document.getElementById("syncUrlInput").value.trim(),
           key: document.getElementById("syncKeyInput").value.trim()
         });
-        await syncCloudReadStates("pull", true);
+        await syncCloudState("pull", true, true);
       };
 
       document.getElementById("useGeoBtn").onclick = () => {
@@ -2225,7 +2305,7 @@
         state.settings.incognitoScheme = document.getElementById("incognitoSchemeInput").value.trim() || "pulse-incognito://";
         posts = posts.map(p => ({ ...p, publishedLabel: formatPublishedDateTime(p.pubMs, state.settings.timezone) }));
         applyThemePolicy();
-        saveState(true, false); showToast("Settings saved"); render(true);
+        saveState(true, true, true); showToast("Settings saved & synced"); render(true);
       };
 
       document.getElementById("addWindowBtn").onclick = () => {
@@ -2236,12 +2316,12 @@
           end: document.getElementById("winEnd").value || "07:00",
           intervalMinutes: Math.max(1, Number(document.getElementById("winInterval").value) || 60)
         });
-        saveState(true, false); showToast("Added refresh window"); render(false);
+        saveState(true, true, true); showToast("Added refresh window"); render(false);
       };
       container.querySelectorAll("[data-remove-window]").forEach(btn => {
         btn.onclick = () => {
           state.settings.refreshWindows = state.settings.refreshWindows.filter(w => w.id !== btn.dataset.removeWindow);
-          saveState(true, false); render(false);
+          saveState(true, true, true); render(false);
         };
       });
 
@@ -2250,7 +2330,7 @@
         if (!name || state.topics[name]) return;
         state.topics[name] = [];
         state.selectedTopics.push(name);
-        saveState(true, false); showToast(`Added topic ${name}`); render(false);
+        saveState(true, true, true); showToast(`Added topic ${name}`); render(false);
       };
       container.querySelectorAll("[data-remove-topic]").forEach(btn => {
         btn.onclick = () => {
@@ -2258,7 +2338,7 @@
           delete state.topics[t];
           state.selectedTopics = state.selectedTopics.filter(x => x !== t);
           if (state.activeTopic === t) { state.activeTopic = "__ALL__"; state.activeSource = null; }
-          saveState(true, false); render(true);
+          saveState(true, true, true); render(true);
         };
       });
       container.querySelectorAll("[data-add-source]").forEach(btn => {
@@ -2267,7 +2347,7 @@
           const val = container.querySelector(`[data-source-input="${CSS.escape(topic)}"]`)?.value.trim();
           if (!val) return;
           if (!state.topics[topic].includes(val)) state.topics[topic].push(val);
-          saveState(true, false); showToast(`Following ${val}`); render(false);
+          saveState(true, true, true); showToast(`Following ${val}`); render(false);
         };
       });
       container.querySelectorAll("[data-remove-source]").forEach(btn => {
@@ -2275,7 +2355,7 @@
           const [topic, src] = btn.dataset.removeSource.split("::");
           state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
           if (state.activeSource === src) state.activeSource = null;
-          saveState(true, false); render(false);
+          saveState(true, true, true); render(false);
         };
       });
       container.querySelectorAll("[data-follow-source]").forEach(btn => {
@@ -2283,13 +2363,13 @@
           const t = btn.dataset.followTopic, s = btn.dataset.followSource;
           if (!state.topics[t]) state.topics[t] = [];
           if (!state.topics[t].includes(s)) state.topics[t].push(s);
-          saveState(true, false); showToast(`Followed ${s}`); render(false);
+          saveState(true, true, true); showToast(`Followed ${s}`); render(false);
         };
       });
       document.getElementById("resetColWidthsBtn").onclick = () => {
         state.colWidths = { ...DEFAULT_COL_WIDTHS };
         applyColumnWidths();
-        saveState(false, false);
+        saveState(false, false, false);
         showToast("Column widths reset");
       };
       document.getElementById("exportJsonBtn").onclick = () => {
@@ -2305,7 +2385,7 @@
         if (!file) return;
         try {
           state = normalizeState(JSON.parse(await file.text()));
-          saveState(true, false); showToast("Imported configuration"); render(true);
+          saveState(true, true, true); showToast("Imported & synced configuration"); render(true);
         } catch { showToast("Invalid JSON file"); }
       };
     }
@@ -2336,15 +2416,15 @@
       document.getElementById("addMuteKwBtn").onclick = () => {
         const kw = document.getElementById("muteKwInput").value.trim();
         if (!kw || state.mutedKeywords.includes(kw)) return;
-        state.mutedKeywords.push(kw); saveState(true, false); render(false);
+        state.mutedKeywords.push(kw); saveState(true, true, true); render(false);
       };
       container.querySelectorAll("[data-unmute-kw]").forEach(btn => {
-        btn.onclick = () => { state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw); saveState(true, false); render(false); };
+        btn.onclick = () => { state.mutedKeywords = state.mutedKeywords.filter(x => x !== btn.dataset.unmuteKw); saveState(true, true, true); render(false); };
       });
       container.querySelectorAll("[data-unmute-src]").forEach(btn => {
-        btn.onclick = () => { state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc); saveState(true, false); render(false); };
+        btn.onclick = () => { state.mutedSources = state.mutedSources.filter(x => x !== btn.dataset.unmuteSrc); saveState(true, true, true); render(false); };
       });
-      document.getElementById("clearHiddenBtn").onclick = () => { state.hiddenIds = []; saveState(true, false); render(false); };
+      document.getElementById("clearHiddenBtn").onclick = () => { state.hiddenIds = []; saveState(true, true, true); render(false); };
     }
 
     function escapeHtml(str) {
@@ -2352,14 +2432,14 @@
     }
 
     document.getElementById("refreshNowBtn").onclick = () => triggerRefresh("Manual");
-    document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(true, false); render(false); };
+    document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(true, true, true); render(false); };
     document.getElementById("markAllReadBtn").onclick = () => {
       const set = new Set(state.readIds);
       getCuratedPosts().visible.forEach(p => set.add(p.id));
       state.readIds = Array.from(set);
       saveState(); showToast("Marked visible posts as read"); render(false);
     };
-    document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(true, false); render(true); };
+    document.getElementById("toggleHideRead").onclick = () => { state.hideRead = !state.hideRead; saveState(true, true, true); render(true); };
     document.getElementById("resetRead").onclick = () => {
       state.readIds = [];
       state.resetAt = Date.now();
@@ -2367,7 +2447,7 @@
       showToast("Read status reset");
       render(true);
     };
-    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(false, false); render(true); };
+    document.getElementById("searchInput").oninput = e => { state.search = e.target.value; saveState(false, false, false); render(true); };
 
     setupColumnResizers();
     setupPullToRefresh();
@@ -2386,7 +2466,7 @@
     }, 1000);
 
     render(true);
-    syncCloudReadStates("pull", false);
+    syncCloudState("pull", false, true);
     triggerRefresh("Initial");
   </script>
 </body>
