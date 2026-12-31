@@ -1928,6 +1928,7 @@
       const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
       const selectedUnread = getDeduplicatedPosts(new Set(state.selectedTopics)).deduped.filter(p => !state.readIds.includes(p.id)).length;
       document.getElementById("countAll").textContent = allUnread;
+        updateAppBadges(allUnread);
       document.getElementById("countSelected").textContent = selectedUnread;
       document.getElementById("countStarred").textContent = (state.starredIds || []).length;
       document.getElementById("countMuted").textContent = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
@@ -2656,6 +2657,74 @@
     render(true);
     syncCloudState("pull", false);
     triggerRefresh("Initial");
+
+    let faviconBaseImg = null;
+
+    function loadFaviconBaseImage() {
+      if (faviconBaseImg) return Promise.resolve(faviconBaseImg);
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230f172a'/><path d='M10 34h10l6-16 10 32 7-18h11' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => { faviconBaseImg = img; resolve(img); };
+        img.onerror = () => resolve(null);
+        img.src = `data:image/svg+xml,${svg}`;
+      });
+    }
+
+    async function updateFaviconBadge(unreadCount) {
+      const link = document.querySelector('link[rel="icon"]');
+      if (!link) return;
+      const baseImg = await loadFaviconBaseImage();
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (baseImg) {
+        ctx.drawImage(baseImg, 0, 0, 64, 64);
+      } else {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, 64, 64);
+      }
+
+      if (unreadCount > 0) {
+        const label = unreadCount > 99 ? "99+" : String(unreadCount);
+        const radius = label.length > 2 ? 18 : 15;
+        const cx = 64 - radius;
+        const cy = radius;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#ef4444";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 ${label.length > 2 ? 15 : 19}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, cx, cy + 0.5);
+      }
+
+      link.href = canvas.toDataURL("image/png");
+    }
+
+    async function updateAppBadges(unreadCount) {
+      const count = Math.max(0, Number(unreadCount) || 0);
+      document.title = count > 0 ? `(${count}) Pulse — Curated Timeline` : "Pulse — Curated Timeline";
+      await updateFaviconBadge(count);
+
+      try {
+        if (typeof navigator.setAppBadge === "function") {
+          if (count > 0) await navigator.setAppBadge(count);
+          else if (typeof navigator.clearAppBadge === "function") await navigator.clearAppBadge();
+        }
+      } catch {}
+    }
+    
   </script>
 </body>
 </html>
