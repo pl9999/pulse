@@ -2724,7 +2724,22 @@
         }
       } catch {}
     }
-    
+
+    async function enableIosBadgePermission() {
+      if (!("Notification" in window)) return "unsupported";
+      if (Notification.permission === "granted") {
+        const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+        await updateAppBadges(unread);
+        return "granted";
+      }
+      const result = await Notification.requestPermission();
+      if (result === "granted") {
+        const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+        await updateAppBadges(unread);
+      }
+      return result;
+    }
+
   </script>
 </body>
 </html>
