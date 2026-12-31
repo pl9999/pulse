@@ -1245,11 +1245,16 @@
         const sep = cfg.url.includes("?") ? "&" : "?";
         const endpoint = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key)}`;
         let changedFromCloud = false;
+        let pushOk = true;
+        let lastError = "";
 
         if (direction === "pull" || direction === "both") {
           const res = await fetch(endpoint, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = await res.json();
-          if (json?.ok && json.data) {
+          if (!json?.ok) throw new Error(json?.error || "Pull failed");
+
+          if (json.data) {
             const remoteRead = Array.isArray(json.data.readIds) ? json.data.readIds : [];
             const remoteReset = Number(json.data.resetAt) || 0;
             const localReset = Number(state.resetAt) || 0;
@@ -1288,50 +1293,40 @@
           if (includeConfig) {
             payload.config = buildSyncableConfig();
           }
-          await fetch(endpoint, {
+          const postRes = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
           });
+          if (!postRes.ok) {
+            pushOk = false;
+            lastError = `HTTP ${postRes.status}`;
+          } else {
+            const postJson = await postRes.json().catch(() => null);
+            if (postJson && postJson.ok === false) {
+              pushOk = false;
+              lastError = postJson.error || "Push rejected";
+            }
+          }
         }
 
-        setSyncConfig({ lastSyncedAt: Date.now(), lastStatus: "Synced" });
-        if (notify) showToast(changedFromCloud ? "Pulled & synced reads + settings" : "Cloud sync complete");
-      } catch {
-        setSyncConfig({ lastStatus: "Offline / Error" });
-        if (notify) showToast("Cloud sync failed");
+        if (!pushOk) {
+          setSyncConfig({ lastStatus: `Error: ${lastError}` });
+          if (notify) showToast(`Sync error: ${lastError}`);
+        } else {
+          setSyncConfig({ lastSyncedAt: Date.now(), lastStatus: "Synced" });
+          if (notify) showToast(changedFromCloud ? "Pulled & synced reads + settings" : "Cloud sync complete");
+        }
+      } catch (err) {
+        const msg = err?.message ? `Error: ${err.message}` : "Offline / Error";
+        setSyncConfig({ lastStatus: msg });
+        if (notify) showToast(`Cloud sync failed (${err?.message || "network"})`);
       } finally {
         syncInFlight = false;
         if (state.view === "settings") renderSettings();
       }
     }
 
-    if (syncChannel) {
-      syncChannel.onmessage = event => {
-        const incoming = event.data?.state;
-        if (!incoming) return;
-        mergeIncomingState(incoming);
-        showToast("Synced state");
-      };
-    }
-
-    window.addEventListener("storage", event => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
-      try {
-        mergeIncomingState(JSON.parse(event.newValue));
-        showToast("Synced state");
-      } catch {}
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        const latest = loadState();
-        if ((latest.updatedAt || 0) > (state.updatedAt || 0)) {
-          mergeIncomingState(latest);
-        }
-        syncCloudState("pull", false, true);
-      }
-    });
 
     function setupPullToRefresh() {
       const indicator = document.getElementById("pullRefreshIndicator");
