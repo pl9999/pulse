@@ -2745,6 +2745,35 @@
   showToast(`Badge permission: ${status}`);
 });
 
+async function enableIosBadgePermission() {
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    Boolean(navigator.standalone);
+  const hasBadgeApi = typeof navigator.setAppBadge === "function";
+  const hasNotif = "Notification" in window;
+
+  if (!hasNotif) {
+    return `no-notif badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}`;
+  }
+
+  let perm = Notification.permission;
+  if (perm === "default") {
+    perm = await Notification.requestPermission();
+  }
+
+  const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+  let badgeErr = "";
+  if (hasBadgeApi && unread > 0) {
+    try {
+      await navigator.setAppBadge(unread);
+    } catch (e) {
+      badgeErr = e?.name || e?.message || "err";
+    }
+  }
+  return `perm=${perm} badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}${badgeErr ? ` err=${badgeErr}` : ""}`;
+}
+
+    
     
   </script>
 </body>
