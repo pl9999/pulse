@@ -2773,6 +2773,88 @@ async function enableIosBadgePermission() {
   return `perm=${perm} badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}${badgeErr ? ` err=${badgeErr}` : ""}`;
 }
 
+    async function fetchLiveRssPosts() {
+      const results = [];
+      const entries = Object.entries(getActiveFeedSources());
+      let failedFeeds = 0;
+
+      await Promise.all(entries.map(async ([source, rssUrl]) => {
+        if (!/^https?:\/\//i.test(rssUrl)) return;
+        const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
+
+        try {
+          const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+          const res = await fetch(api, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.status === "ok" && Array.isArray(data.items) && data.items.length) {
+              for (const item of data.items.slice(0, 12)) {
+                const title = (item.title || "").trim();
+                if (!title) continue;
+                const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+                const rawContent = item.content || item.description || "";
+                const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+                const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+                const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+                results.push({
+                  id: item.guid || item.link || `${source}-${title}`,
+                  cluster, topic, source, origin: "RSS", title, summary,
+                  contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
+                  url: item.link || "#",
+                  publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+                  pubMs: validMs,
+                  image: extractImageFromItem(item),
+                  imageAlt: title
+                });
+              }
+              return;
+            }
+          }
+        } catch {}
+
+        // Fallback: fetch raw XML via proxy and parse <item>
+        try {
+          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
+          const res = await fetch(proxyUrl, { cache: "no-store" });
+          if (!res.ok) { failedFeeds++; return; }
+          const xmlText = await res.text();
+          const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+          const items = Array.from(doc.querySelectorAll("item"));
+          if (!items.length) { failedFeeds++; return; }
+
+          for (const item of items.slice(0, 12)) {
+            const title = (item.querySelector("title")?.textContent || "").trim();
+            if (!title) continue;
+            const link = (item.querySelector("link")?.textContent || "#").trim();
+            const guid = (item.querySelector("guid")?.textContent || link || `${source}-${title}`).trim();
+            const rawContent = item.querySelector("encoded")?.textContent || item.querySelector("description")?.textContent || "";
+            const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+            const pubRaw = item.querySelector("pubDate")?.textContent || "";
+            const pubMs = pubRaw ? Date.parse(pubRaw) : Date.now();
+            const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+            const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+            const mediaEl = item.querySelector("thumbnail, content, enclosure");
+            const image = mediaEl?.getAttribute("url") || "";
+            results.push({
+              id: guid, cluster, topic, source, origin: "RSS", title, summary,
+              contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
+              url: link,
+              publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+              pubMs: validMs,
+              image: /^https?:\/\//i.test(image) ? image : "",
+              imageAlt: title
+            });
+          }
+        } catch {
+          failedFeeds++;
+        }
+      }));
+
+      if (failedFeeds > 0 && results.length === 0) {
+        showToast(`RSS fetch failed (${failedFeeds} feeds)`);
+      }
+      return results;
+    }
     
     
   </script>
