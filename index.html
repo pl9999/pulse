@@ -570,8 +570,9 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.17.1";
+    const BUILD_VERSION = "v4.17.2";
     const BUILD_DATE = "2027-01-02";
+    const BUILD_TIME = "15:06 CET";
     const STORAGE_KEY = "pulse_state_v4";
     const POSTS_CACHE_KEY = "pulse_posts_cache_v1";
     const SYNC_CFG_KEY = "pulse_sync_v1";
@@ -681,6 +682,16 @@
 
     let faviconBaseImg = null;
     let xPostsUnavailable = false;
+
+    async function fetchWithTimeout(url, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { cache: "no-store", signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
     function loadFaviconBaseImage() {
       if (faviconBaseImg) return Promise.resolve(faviconBaseImg);
@@ -1208,6 +1219,7 @@
       let okFeeds = 0;
       let failedFeeds = 0;
       const failedSources = [];
+      const bust = Date.now();
 
       const parseXmlFeed = (xmlText, source, topic) => {
         const doc = new DOMParser().parseFromString(xmlText, "application/xml");
@@ -1291,7 +1303,7 @@
 
         try {
           const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-          const res = await fetch(api, { cache: "no-store" });
+          const res = await fetchWithTimeout(api, 8000);
           if (!res.ok) {
             lastErr = `rss2json:${res.status}`;
           } else {
@@ -1332,8 +1344,8 @@
 
         if (!feedSucceeded) {
           try {
-            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
-            const res = await fetch(proxyUrl, { cache: "no-store" });
+            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}&_t=${bust}`;
+            const res = await fetchWithTimeout(proxyUrl, 8000);
             if (!res.ok) {
               lastErr = `ao:${res.status}`;
             } else {
@@ -1353,8 +1365,8 @@
 
         if (!feedSucceeded) {
           try {
-            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(rssUrl)}`;
-            const res = await fetch(proxyUrl, { cache: "no-store" });
+            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(rssUrl)}&_t=${bust}`;
+            const res = await fetchWithTimeout(proxyUrl, 8000);
             if (!res.ok) {
               lastErr = `cp:${res.status}`;
             } else {
@@ -1430,6 +1442,7 @@
     }
 
     let state = loadState();
+    Object.assign(FEED_SOURCES, state.feedUrls || {});
     let posts = (() => {
       const cached = loadStoredPosts();
       return cached.length ? cached : FALLBACK_POSTS;
@@ -1607,7 +1620,6 @@
                 }
               }
             }
-
 
             if (wantConfig && applyRemoteConfig(json.data.config)) {
               changedFromCloud = true;
@@ -2242,16 +2254,12 @@
     function renderTimeline(visiblePosts, resetScrollTracking = true) {
       const container = document.getElementById("timelineView");
       if (!visiblePosts.length) {
-        state.selectedPostId = null;
+        if (!state.selectedPostId) state.selectedPostId = null;
         const msg = state.hideRead && state.readIds.length
           ? `All matching posts are marked read and hidden.`
           : (state.view === "starred" ? "No starred posts yet." : "No posts match your current filters.");
         container.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">${escapeHtml(msg)}</div>`;
         return;
-      }
-
-      if (state.selectedPostId && !visiblePosts.some(p => p.id === state.selectedPostId)) {
-        state.selectedPostId = null;
       }
 
       container.innerHTML = visiblePosts.map(p => {
@@ -2342,7 +2350,9 @@
       const mobileModal = document.getElementById("mobileReaderModal");
       const isMobile = window.innerWidth <= 1120;
       const post = state.selectedPostId
-        ? (visiblePosts.find(p => p.id === state.selectedPostId) || null)
+        ? (visiblePosts.find(p => p.id === state.selectedPostId)
+          || posts.find(p => p.id === state.selectedPostId)
+          || null)
         : null;
 
       if (!post) {
@@ -2548,14 +2558,14 @@
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <h3 style="margin:0;">${escapeHtml(topic)}</h3>
-            <button class="btn danger" data-remove-topic="${escapeHtml(topic)}">Remove Topic</button>
+            <button class="btn danger" type="button" data-remove-topic="${escapeHtml(topic)}">Remove Topic</button>
           </div>
           <div style="margin-top:8px;">
-            ${sources.map(src => `<div class="list-row"><span>${escapeHtml(src)}</span><button class="btn" data-remove-source="${escapeHtml(topic)}::${escapeHtml(src)}">Remove</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No sources in this topic.</div>`}
+            ${sources.map(src => `<div class="list-row"><span>${escapeHtml(src)}</span><button class="btn" type="button" data-remove-topic-src="1" data-topic="${escapeHtml(topic)}" data-source="${escapeHtml(src)}">Remove</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No sources in this topic.</div>`}
           </div>
           <div class="row-form">
             <input class="text-input" placeholder="Add source to ${escapeHtml(topic)}..." data-source-input="${escapeHtml(topic)}" style="flex:1;min-width:180px;" />
-            <button class="btn primary" data-add-source="${escapeHtml(topic)}">Follow Source</button>
+            <button class="btn primary" type="button" data-add-source="${escapeHtml(topic)}">Follow Source</button>
           </div>
         </div>
       `).join("");
@@ -2570,7 +2580,7 @@
           <div class="section-body">
             <div class="row-form" style="margin-top:0;">
               <input class="text-input" id="newTopicInput" placeholder="New topic name..." style="flex:1;min-width:200px;" />
-              <button class="btn primary" id="addTopicBtn">Add Topic</button>
+              <button class="btn primary" id="addTopicBtn" type="button">Add Topic</button>
             </div>
             ${topicCards}
           </div>
@@ -2595,7 +2605,7 @@
               <label class="field-label">Latitude<input class="text-input" id="latInput" type="number" step="0.0001" value="${Number(s.latitude ?? 41.3874)}" /></label>
               <label class="field-label">Longitude<input class="text-input" id="lonInput" type="number" step="0.0001" value="${Number(s.longitude ?? 2.1686)}" /></label>
             </div>
-            <div class="row-form" style="margin-top:0;"><button class="btn" id="useGeoBtn">Use Current Location</button></div>
+            <div class="row-form" style="margin-top:0;"><button class="btn" id="useGeoBtn" type="button">Use Current Location</button></div>
           </div>
         </details>
 
@@ -2620,7 +2630,7 @@
             <div class="field-grid" style="margin-top:0;">
               <label class="field-label">Custom Incognito Scheme<input class="text-input" id="incognitoSchemeInput" value="${escapeHtml(s.incognitoScheme || "pulse-incognito://")}" /></label>
             </div>
-            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="saveSettingsBtn">Save Settings</button></div>
+            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="saveSettingsBtn" type="button">Save Settings</button></div>
           </div>
         </details>
 
@@ -2634,7 +2644,7 @@
               <label class="field-label">End (HH:MM)<input class="text-input" id="winEnd" type="time" value="07:00" /></label>
               <label class="field-label">Interval (min)<input class="text-input" id="winInterval" type="number" min="1" max="1440" value="60" /></label>
             </div>
-            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="addWindowBtn">Add Time Window</button></div>
+            <div class="row-form" style="margin-top:0;"><button class="btn primary" id="addWindowBtn" type="button">Add Time Window</button></div>
           </div>
         </details>
 
@@ -2666,7 +2676,7 @@
               </label>
             </div>
             <div class="row-form" style="margin-top:0;">
-              <button class="btn primary" id="saveSyncBtn">Save &amp; Sync Now</button>
+              <button class="btn primary" id="saveSyncBtn" type="button">Save &amp; Sync Now</button>
               <button class="btn" id="pullSyncBtn" type="button">Pull Only</button>
               <button class="btn" id="enableBadgePermBtn" type="button">Enable iOS Badge</button>
               <span style="font-size:13.5px;color:var(--muted);">Status: ${escapeHtml(syncCfg.lastStatus)} · Last: ${escapeHtml(lastSyncLabel)}</span>
@@ -2679,14 +2689,14 @@
           <div class="section-body">
             <div class="kv-grid">
               <span class="kv-key">Application</span><span>Pulse Curated Timeline</span>
-              <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)})</span>
+              <span class="kv-key">Build Version</span><span>${escapeHtml(BUILD_VERSION)} (${escapeHtml(BUILD_DATE)} ${escapeHtml(BUILD_TIME)})</span>
               <span class="kv-key">Retention</span><span>Read unstarred posts &gt; 4 weeks pruned automatically</span>
               <span class="kv-key">Storage &amp; Sync</span><span>localStorage + BroadcastChannel + Apps Script</span>
             </div>
             <div class="row-form" style="margin-top:0;">
-              <button class="btn" id="exportJsonBtn">Export JSON</button>
-              <button class="btn" id="importJsonBtn">Import JSON</button>
-              <button class="btn" id="resetColWidthsBtn">Reset Column Widths</button>
+              <button class="btn" id="exportJsonBtn" type="button">Export JSON</button>
+              <button class="btn" id="importJsonBtn" type="button">Import JSON</button>
+              <button class="btn" id="resetColWidthsBtn" type="button">Reset Column Widths</button>
               <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
             </div>
           </div>
@@ -2798,12 +2808,19 @@
           saveState(true, true, true); showToast(`Following ${val}`); render(false);
         };
       });
-      container.querySelectorAll("[data-remove-source]").forEach(btn => {
+      container.querySelectorAll('[data-remove-topic-src="1"]').forEach(btn => {
         btn.onclick = () => {
-          const [topic, src] = btn.dataset.removeSource.split("::");
-          state.topics[topic] = (state.topics[topic] || []).filter(s => s !== src);
+          const topic = btn.dataset.topic;
+          const src = btn.dataset.source;
+          if (!topic || !Array.isArray(state.topics[topic])) return;
+          state.topics[topic] = state.topics[topic].filter(s => s !== src);
+          if (state.feedUrls && Object.prototype.hasOwnProperty.call(state.feedUrls, src)) {
+            delete state.feedUrls[src];
+          }
           if (state.activeSource === src) state.activeSource = null;
-          saveState(true, true, true); render(false);
+          saveState(true, true, true);
+          showToast(`Removed ${src}`);
+          render(false);
         };
       });
       container.querySelectorAll("[data-follow-source]").forEach(btn => {
@@ -2833,6 +2850,7 @@
         if (!file) return;
         try {
           state = normalizeState(JSON.parse(await file.text()));
+          Object.assign(FEED_SOURCES, state.feedUrls || {});
           pruneExpiredPosts();
           saveState(true, true, true); showToast("Imported & synced configuration"); render(true);
         } catch { showToast("Invalid JSON file"); }
@@ -2846,19 +2864,19 @@
           <h3>Mute Keyword</h3>
           <div class="row-form">
             <input class="text-input" id="muteKwInput" placeholder="e.g., rumor, crypto, paywall..." style="flex:1;min-width:200px;" />
-            <button class="btn primary" id="addMuteKwBtn">Mute Keyword</button>
+            <button class="btn primary" id="addMuteKwBtn" type="button">Mute Keyword</button>
           </div>
           <div style="margin-top:10px;">
-            ${state.mutedKeywords.map(k => `<div class="list-row"><span>${escapeHtml(k)}</span><button class="btn" data-unmute-kw="${escapeHtml(k)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No muted keywords.</div>`}
+            ${state.mutedKeywords.map(k => `<div class="list-row"><span>${escapeHtml(k)}</span><button class="btn" type="button" data-unmute-kw="${escapeHtml(k)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No muted keywords.</div>`}
           </div>
         </div>
         <div class="card">
           <h3>Muted Sources</h3>
-          ${state.mutedSources.map(s => `<div class="list-row"><span>${escapeHtml(s)}</span><button class="btn" data-unmute-src="${escapeHtml(s)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No muted sources.</div>`}
+          ${state.mutedSources.map(s => `<div class="list-row"><span>${escapeHtml(s)}</span><button class="btn" type="button" data-unmute-src="${escapeHtml(s)}">Unmute</button></div>`).join("") || `<div style="color:var(--muted);font-size:14px;">No muted sources.</div>`}
         </div>
         <div class="card">
           <h3>Hidden Posts (${state.hiddenIds.length})</h3>
-          <button class="btn" id="clearHiddenBtn">Restore All Hidden Posts</button>
+          <button class="btn" id="clearHiddenBtn" type="button">Restore All Hidden Posts</button>
         </div>
       `;
 
