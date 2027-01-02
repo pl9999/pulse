@@ -1108,44 +1108,102 @@
     async function fetchLiveRssPosts() {
       const results = [];
       const entries = Object.entries(getActiveFeedSources());
+      let okFeeds = 0;
+      let failedFeeds = 0;
+      const failedSources = [];
 
       await Promise.all(entries.map(async ([source, rssUrl]) => {
-        if (!/^https?:\/\//i.test(rssUrl)) return;
+        if (!/^https?:\/\//i.test(rssUrl)) {
+          failedFeeds++;
+          failedSources.push(source);
+          return;
+        }
+        const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
+        let feedSucceeded = false;
+
         try {
           const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-          const res = await fetch(api);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data.status !== "ok" || !Array.isArray(data.items)) return;
-
-          const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
-          for (const item of data.items.slice(0, 8)) {
-            const title = (item.title || "").trim();
-            if (!title) continue;
-            const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
-            const rawContent = item.content || item.description || "";
-            const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-            const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
-            const validMs = Number.isFinite(pubMs) ? pubMs : 0;
-            results.push({
-              id: item.guid || item.link || `${source}-${title}`,
-              cluster,
-              topic,
-              source,
-              origin: "RSS",
-              title,
-              summary,
-              contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
-              url: item.link || "#",
-              publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
-              pubMs: validMs,
-              image: extractImageFromItem(item),
-              imageAlt: title
-            });
+          const res = await fetch(api, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.status === "ok" && Array.isArray(data.items) && data.items.length) {
+              for (const item of data.items.slice(0, 12)) {
+                const title = (item.title || "").trim();
+                if (!title) continue;
+                const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+                const rawContent = item.content || item.description || "";
+                const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+                const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
+                const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+                results.push({
+                  id: item.guid || item.link || `${source}-${title}`,
+                  cluster, topic, source, origin: "RSS", title, summary,
+                  contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
+                  url: item.link || "#",
+                  publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+                  pubMs: validMs,
+                  image: extractImageFromItem(item),
+                  imageAlt: title
+                });
+              }
+              feedSucceeded = true;
+            }
           }
         } catch {}
+
+        if (!feedSucceeded) {
+          try {
+            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
+            const res = await fetch(proxyUrl, { cache: "no-store" });
+            if (res.ok) {
+              const xmlText = await res.text();
+              const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+              const items = Array.from(doc.querySelectorAll("item"));
+              if (items.length) {
+                for (const item of items.slice(0, 12)) {
+                  const title = (item.querySelector("title")?.textContent || "").trim();
+                  if (!title) continue;
+                  const link = (item.querySelector("link")?.textContent || "#").trim();
+                  const guid = (item.querySelector("guid")?.textContent || link || `${source}-${title}`).trim();
+                  const rawContent = item.querySelector("encoded")?.textContent || item.querySelector("description")?.textContent || "";
+                  const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+                  const pubRaw = item.querySelector("pubDate")?.textContent || "";
+                  const pubMs = pubRaw ? Date.parse(pubRaw) : Date.now();
+                  const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+                  const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+                  const mediaEl = item.querySelector("thumbnail, content, enclosure");
+                  const image = mediaEl?.getAttribute("url") || "";
+                  results.push({
+                    id: guid, cluster, topic, source, origin: "RSS", title, summary,
+                    contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
+                    url: link,
+                    publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+                    pubMs: validMs,
+                    image: /^https?:\/\//i.test(image) ? image : "",
+                    imageAlt: title
+                  });
+                }
+                feedSucceeded = true;
+              }
+            }
+          } catch {}
+        }
+
+        if (feedSucceeded) {
+          okFeeds++;
+        } else {
+          failedFeeds++;
+          failedSources.push(source);
+        }
       }));
-      return results;
+
+      return {
+        posts: results,
+        totalFeeds: entries.length,
+        okFeeds,
+        failedFeeds,
+        failedSources
+      };
     }
 
     async function fetchXPosts() {
@@ -1763,14 +1821,16 @@
       return { visible };
     }
 
-    async function triggerRefresh(reason = "Manual") {
+       async function triggerRefresh(reason = "Manual") {
       if (isLoadingFeeds) return;
       isLoadingFeeds = true;
       updateCountdown();
 
       await syncCloudState("pull", false);
-      const [rssItems, xItems] = await Promise.all([fetchLiveRssPosts(), fetchXPosts()]);
+      const [rssReport, xItems] = await Promise.all([fetchLiveRssPosts(), fetchXPosts()]);
+      const rssItems = Array.isArray(rssReport) ? rssReport : (rssReport?.posts || []);
       const combined = [...xItems, ...rssItems].sort((a, b) => (b.pubMs || 0) - (a.pubMs || 0));
+
       if (combined.length > 0) {
         const byId = new Map(combined.map(p => [p.id, p]));
         for (const existing of posts) {
@@ -1788,8 +1848,18 @@
       isLoadingFeeds = false;
       saveState(true, false, false);
       render(true);
-      showToast(`${reason} refresh complete`);
+
+      const okFeeds = rssReport?.okFeeds ?? 0;
+      const totalFeeds = rssReport?.totalFeeds ?? Object.keys(getActiveFeedSources()).length;
+      const failedFeeds = rssReport?.failedFeeds ?? 0;
+      const failedPreview = (rssReport?.failedSources || []).slice(0, 3).join(", ");
+      const failPart = failedFeeds > 0
+        ? ` · ${failedFeeds} failed${failedPreview ? ` (${failedPreview})` : ""}`
+        : "";
+
+      showToast(`${reason}: ${okFeeds}/${totalFeeds} RSS ok${failPart}, ${combined.length} items`);
     }
+
 
     function updateCountdown() {
       const el = document.getElementById("countdownLine");
