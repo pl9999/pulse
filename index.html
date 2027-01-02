@@ -1589,11 +1589,15 @@
               const remoteRead = Array.isArray(json.data.readIds) ? json.data.readIds : [];
               const remoteReset = Number(json.data.resetAt) || 0;
               const localReset = Number(state.resetAt) || 0;
+              const remoteUpdated = Number(json.data.updatedAt) || 0;
+              const localUpdated = Number(state.updatedAt) || 0;
 
-              if (remoteReset > localReset) {
-                state.resetAt = remoteReset;
+              if (remoteReset > localReset || remoteUpdated > localUpdated) {
+                const prevKey = state.readIds.slice().sort().join("|");
+                const nextKey = remoteRead.slice(-2000).slice().sort().join("|");
+                state.resetAt = Math.max(remoteReset, localReset);
                 state.readIds = remoteRead.slice(-2000);
-                changedFromCloud = true;
+                if (prevKey !== nextKey) changedFromCloud = true;
               } else {
                 const before = new Set(state.readIds);
                 const union = Array.from(new Set([...state.readIds, ...remoteRead])).slice(-2000);
@@ -1603,6 +1607,7 @@
                 }
               }
             }
+
 
             if (wantConfig && applyRemoteConfig(json.data.config)) {
               changedFromCloud = true;
