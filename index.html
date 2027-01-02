@@ -570,9 +570,9 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.17.2";
+    const BUILD_VERSION = "v4.17.3";
     const BUILD_DATE = "2027-01-02";
-    const BUILD_TIME = "15:06 CET";
+    const BUILD_TIME = "15:25 CET";
     const STORAGE_KEY = "pulse_state_v4";
     const POSTS_CACHE_KEY = "pulse_posts_cache_v1";
     const SYNC_CFG_KEY = "pulse_sync_v1";
@@ -625,6 +625,7 @@
       },
       feedUrls: {},
       readIds: [],
+      unreadIds: [],
       starredIds: [],
       resetAt: 0,
       hiddenIds: [],
@@ -682,6 +683,20 @@
 
     let faviconBaseImg = null;
     let xPostsUnavailable = false;
+
+    function markPostUnreadExplicitly(postId) {
+      if (!postId) return;
+      state.readIds = (state.readIds || []).filter(id => id !== postId);
+      const set = new Set(state.unreadIds || []);
+      set.add(postId);
+      state.unreadIds = Array.from(set).slice(-2000);
+    }
+
+    function markPostReadExplicitly(postId) {
+      if (!postId) return;
+      state.unreadIds = (state.unreadIds || []).filter(id => id !== postId);
+      if (!state.readIds.includes(postId)) state.readIds.push(postId);
+    }
 
     async function fetchWithTimeout(url, timeoutMs = 8000) {
       const controller = new AbortController();
@@ -849,6 +864,7 @@
 
       if (expiredIds.size > 0) {
         state.readIds = (state.readIds || []).filter(id => !expiredIds.has(id));
+        state.unreadIds = (state.unreadIds || []).filter(id => !expiredIds.has(id));
         state.hiddenIds = (state.hiddenIds || []).filter(id => !expiredIds.has(id));
         if (expiredIds.has(state.selectedPostId)) state.selectedPostId = null;
         saveStoredPosts(posts);
@@ -1462,6 +1478,9 @@
       const mode = parsed?.settings?.appearanceMode || "auto";
       const cw = parsed?.colWidths || {};
       const openSecs = parsed?.settings?.openSettingsSections;
+      const unreadIds = Array.isArray(parsed?.unreadIds) ? parsed.unreadIds : [];
+      const unreadSet = new Set(unreadIds);
+      const readIds = (Array.isArray(parsed?.readIds) ? parsed.readIds : []).filter(id => !unreadSet.has(id));
       return {
         ...structuredClone(DEFAULT_STATE),
         ...(parsed || {}),
@@ -1473,7 +1492,8 @@
           sidebar: Math.max(180, Math.min(460, Number(cw.sidebar) || DEFAULT_COL_WIDTHS.sidebar)),
           timeline: Math.max(260, Math.min(720, Number(cw.timeline) || DEFAULT_COL_WIDTHS.timeline))
         },
-        readIds: Array.isArray(parsed?.readIds) ? parsed.readIds : [],
+        readIds,
+        unreadIds,
         starredIds: Array.isArray(parsed?.starredIds) ? parsed.starredIds : [],
         resetAt: Number(parsed?.resetAt) || 0,
         hiddenIds: Array.isArray(parsed?.hiddenIds) ? parsed.hiddenIds : [],
@@ -1525,6 +1545,9 @@
       const incomingReset = Number(norm.resetAt) || 0;
       const localReset = Number(state.resetAt) || 0;
 
+      const mergedUnread = Array.from(new Set([...(state.unreadIds || []), ...(norm.unreadIds || [])])).slice(-2000);
+      const unreadSet = new Set(mergedUnread);
+
       let mergedRead;
       if (incomingReset > localReset) {
         mergedRead = [...norm.readIds];
@@ -1533,6 +1556,7 @@
       } else {
         mergedRead = Array.from(new Set([...state.readIds, ...norm.readIds]));
       }
+      mergedRead = mergedRead.filter(id => !unreadSet.has(id));
 
       const mergedStars = Array.from(new Set([...(state.starredIds || []), ...(norm.starredIds || [])]));
       const useRemoteConfig = (Number(norm.configUpdatedAt) || 0) > (Number(state.configUpdatedAt) || 0);
@@ -1540,6 +1564,7 @@
       state = {
         ...(useRemoteConfig ? norm : state),
         readIds: mergedRead.slice(-2000),
+        unreadIds: mergedUnread,
         starredIds: mergedStars.slice(-2000),
         resetAt: Math.max(incomingReset, localReset),
         selectedPostId: state.selectedPostId || norm.selectedPostId,
@@ -1562,6 +1587,7 @@
           type: "state_update",
           updatedAt: state.updatedAt,
           readIds: state.readIds,
+          unreadIds: state.unreadIds,
           starredIds: state.starredIds,
           resetAt: state.resetAt,
           configUpdatedAt: state.configUpdatedAt,
@@ -1600,25 +1626,32 @@
           if (json.data) {
             if (wantReads) {
               const remoteRead = Array.isArray(json.data.readIds) ? json.data.readIds : [];
+              const remoteUnread = Array.isArray(json.data.unreadIds) ? json.data.unreadIds : [];
               const remoteReset = Number(json.data.resetAt) || 0;
               const localReset = Number(state.resetAt) || 0;
               const remoteUpdated = Number(json.data.updatedAt) || 0;
               const localUpdated = Number(state.updatedAt) || 0;
 
+              const mergedUnread = Array.from(new Set([...(state.unreadIds || []), ...remoteUnread])).slice(-2000);
+              const unreadSet = new Set(mergedUnread);
+
+              let nextRead;
               if (remoteReset > localReset || remoteUpdated > localUpdated) {
-                const prevKey = state.readIds.slice().sort().join("|");
-                const nextKey = remoteRead.slice(-2000).slice().sort().join("|");
                 state.resetAt = Math.max(remoteReset, localReset);
-                state.readIds = remoteRead.slice(-2000);
-                if (prevKey !== nextKey) changedFromCloud = true;
+                nextRead = remoteRead.slice(-2000);
               } else {
-                const before = new Set(state.readIds);
-                const union = Array.from(new Set([...state.readIds, ...remoteRead])).slice(-2000);
-                if (union.length !== before.size) {
-                  state.readIds = union;
-                  changedFromCloud = true;
-                }
+                nextRead = Array.from(new Set([...state.readIds, ...remoteRead])).slice(-2000);
               }
+              nextRead = nextRead.filter(id => !unreadSet.has(id));
+
+              const prevKey = state.readIds.slice().sort().join("|");
+              const nextKey = nextRead.slice().sort().join("|");
+              const prevUnreadKey = (state.unreadIds || []).slice().sort().join("|");
+              const nextUnreadKey = mergedUnread.slice().sort().join("|");
+
+              state.unreadIds = mergedUnread;
+              state.readIds = nextRead;
+              if (prevKey !== nextKey || prevUnreadKey !== nextUnreadKey) changedFromCloud = true;
             }
 
             if (wantConfig && applyRemoteConfig(json.data.config)) {
@@ -1637,6 +1670,7 @@
         if (direction === "push" || direction === "both") {
           const payload = {
             readIds: wantReads ? state.readIds : undefined,
+            unreadIds: wantReads ? state.unreadIds : undefined,
             resetAt: wantReads ? state.resetAt : undefined,
             updatedAt: Date.now()
           };
@@ -1914,8 +1948,8 @@
     }
 
     function openInIncognitoAttempt(url, postId) {
-      if (postId && !state.readIds.includes(postId)) {
-        state.readIds.push(postId);
+      if (postId) {
+        markPostReadExplicitly(postId);
         saveState();
       }
       const scheme = (state.settings.incognitoScheme || "pulse-incognito://").trim();
@@ -2048,6 +2082,8 @@
       }
 
       pruneExpiredPosts();
+      seenInViewport = new Set();
+      suppressScrollReadUntil = Date.now() + 1500;
       state.lastRefreshedAt = Date.now();
       state.refreshCount = (state.refreshCount || 0) + 1;
       isLoadingFeeds = false;
@@ -2293,7 +2329,7 @@
         el.onclick = () => {
           const id = el.dataset.id;
           state.selectedPostId = id;
-          if (!state.readIds.includes(id)) state.readIds.push(id);
+          markPostReadExplicitly(id);
           suppressScrollReadUntil = Date.now() + 500;
           saveState();
           if (window.innerWidth <= 1120) mobileReaderOpen = true;
@@ -2418,8 +2454,9 @@
       };
       activeContainer.querySelector("#readerToggleReadBtn").onclick = () => {
         const readNow = state.readIds.includes(post.id);
-        state.readIds = readNow ? state.readIds.filter(x => x !== post.id) : [...state.readIds, post.id];
-        suppressScrollReadUntil = Date.now() + 500;
+        if (readNow) markPostUnreadExplicitly(post.id);
+        else markPostReadExplicitly(post.id);
+        suppressScrollReadUntil = Date.now() + 1200;
         saveState(); render(false);
       };
       activeContainer.querySelector("#readerHideBtn").onclick = () => {
@@ -2474,6 +2511,7 @@
       const topbarBottom = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
       const vh = window.innerHeight || document.documentElement.clientHeight;
       const postEls = Array.from(document.querySelectorAll(".post"));
+      const unreadSet = new Set(state.unreadIds || []);
       let changed = false;
 
       postEls.forEach(el => {
@@ -2483,7 +2521,7 @@
         const isVisible = rect.bottom > topbarBottom && rect.top < vh;
         if (isVisible) seenInViewport.add(id);
 
-        if (seenInViewport.has(id) && rect.bottom <= topbarBottom && !state.readIds.includes(id)) {
+        if (seenInViewport.has(id) && rect.bottom <= topbarBottom && !unreadSet.has(id) && !state.readIds.includes(id)) {
           state.readIds.push(id);
           changed = true;
         }
@@ -2499,11 +2537,12 @@
           if (!stillAtBottom) return;
 
           const currentTop = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 90) - 4;
+          const currentUnreadSet = new Set(state.unreadIds || []);
           let bottomChanged = false;
 
           document.querySelectorAll(".post").forEach(el => {
             const id = el.dataset.id;
-            if (!id || !seenInViewport.has(id) || state.readIds.includes(id)) return;
+            if (!id || !seenInViewport.has(id) || currentUnreadSet.has(id) || state.readIds.includes(id)) return;
             const rect = el.getBoundingClientRect();
             const inBottomView = rect.top < currentVh && rect.bottom > currentTop;
             if (inBottomView) {
@@ -2902,8 +2941,13 @@
     document.getElementById("toggleHideMedia").onclick = () => { state.hideMedia = !state.hideMedia; saveState(true, true, true); render(false); };
     document.getElementById("markAllReadBtn").onclick = () => {
       const set = new Set(state.readIds);
-      getCuratedPosts().visible.forEach(p => set.add(p.id));
+      const unreadSet = new Set(state.unreadIds || []);
+      getCuratedPosts().visible.forEach(p => {
+        set.add(p.id);
+        unreadSet.delete(p.id);
+      });
       state.readIds = Array.from(set);
+      state.unreadIds = Array.from(unreadSet);
       suppressScrollReadUntil = Date.now() + 500;
       saveState(); showToast("Marked visible posts as read"); render(false);
     };
@@ -2915,6 +2959,7 @@
     };
     document.getElementById("resetRead").onclick = () => {
       state.readIds = [];
+      state.unreadIds = [];
       state.resetAt = Date.now();
       saveState();
       showToast("Read status reset");
