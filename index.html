@@ -1105,26 +1105,100 @@
       return "";
     }
 
-    async function fetchLiveRssPosts() {
+      async function fetchLiveRssPosts() {
       const results = [];
       const entries = Object.entries(getActiveFeedSources());
       let okFeeds = 0;
       let failedFeeds = 0;
       const failedSources = [];
 
+      const parseXmlFeed = (xmlText, source, topic) => {
+        const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+        if (doc.querySelector("parsererror")) {
+          return { items: [], error: "xml-parse" };
+        }
+
+        const rawItems = Array.from(doc.querySelectorAll("item, entry"));
+        if (!rawItems.length) {
+          return { items: [], error: "0-items" };
+        }
+
+        const parsed = [];
+        for (const item of rawItems.slice(0, 12)) {
+          const title = (item.querySelector("title")?.textContent || "").trim();
+          if (!title) continue;
+
+          const linkEl = item.querySelector("link");
+          const link = (linkEl?.getAttribute("href") || linkEl?.textContent || "#").trim();
+          const guid = (
+            item.querySelector("guid")?.textContent ||
+            item.querySelector("id")?.textContent ||
+            link ||
+            `${source}-${title}`
+          ).trim();
+
+          const rawContent =
+            item.querySelector("encoded")?.textContent ||
+            item.querySelector("content")?.textContent ||
+            item.querySelector("description")?.textContent ||
+            item.querySelector("summary")?.textContent ||
+            "";
+          const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+
+          const pubRaw =
+            item.querySelector("pubDate")?.textContent ||
+            item.querySelector("published")?.textContent ||
+            item.querySelector("updated")?.textContent ||
+            "";
+          const pubMs = pubRaw ? Date.parse(pubRaw) : Date.now();
+          const validMs = Number.isFinite(pubMs) ? pubMs : 0;
+          const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
+
+          const mediaEl = item.querySelector("thumbnail, content, enclosure");
+          const mediaUrl = mediaEl?.getAttribute("url") || "";
+          const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
+          const image = /^https?:\/\//i.test(mediaUrl)
+            ? mediaUrl
+            : (imgMatch && /^https?:\/\//i.test(imgMatch[1]) ? imgMatch[1] : "");
+
+          parsed.push({
+            id: guid,
+            cluster,
+            topic,
+            source,
+            origin: "RSS",
+            title,
+            summary,
+            contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
+            url: link,
+            publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
+            pubMs: validMs,
+            image,
+            imageAlt: title
+          });
+        }
+
+        return { items: parsed, error: parsed.length ? "" : "0-valid" };
+      };
+
       await Promise.all(entries.map(async ([source, rssUrl]) => {
         if (!/^https?:\/\//i.test(rssUrl)) {
           failedFeeds++;
-          failedSources.push(source);
+          failedSources.push(`${source} (bad-url)`);
           return;
         }
+
         const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
         let feedSucceeded = false;
+        let lastErr = "";
 
+        // 1. Primary: rss2json
         try {
           const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
           const res = await fetch(api, { cache: "no-store" });
-          if (res.ok) {
+          if (!res.ok) {
+            lastErr = `rss2json:${res.status}`;
+          } else {
             const data = await res.json();
             if (data.status === "ok" && Array.isArray(data.items) && data.items.length) {
               for (const item of data.items.slice(0, 12)) {
@@ -1137,7 +1211,12 @@
                 const validMs = Number.isFinite(pubMs) ? pubMs : 0;
                 results.push({
                   id: item.guid || item.link || `${source}-${title}`,
-                  cluster, topic, source, origin: "RSS", title, summary,
+                  cluster,
+                  topic,
+                  source,
+                  origin: "RSS",
+                  title,
+                  summary,
                   contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
                   url: item.link || "#",
                   publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
@@ -1147,53 +1226,63 @@
                 });
               }
               feedSucceeded = true;
+            } else {
+              lastErr = `rss2json:${data.status || "empty"}`;
             }
           }
-        } catch {}
+        } catch (e) {
+          lastErr = `rss2json:${e?.name || "err"}`;
+        }
 
+        // 2. Fallback A: allorigins.win raw XML
         if (!feedSucceeded) {
           try {
             const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
             const res = await fetch(proxyUrl, { cache: "no-store" });
-            if (res.ok) {
+            if (!res.ok) {
+              lastErr = `ao:${res.status}`;
+            } else {
               const xmlText = await res.text();
-              const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-              const items = Array.from(doc.querySelectorAll("item"));
-              if (items.length) {
-                for (const item of items.slice(0, 12)) {
-                  const title = (item.querySelector("title")?.textContent || "").trim();
-                  if (!title) continue;
-                  const link = (item.querySelector("link")?.textContent || "#").trim();
-                  const guid = (item.querySelector("guid")?.textContent || link || `${source}-${title}`).trim();
-                  const rawContent = item.querySelector("encoded")?.textContent || item.querySelector("description")?.textContent || "";
-                  const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-                  const pubRaw = item.querySelector("pubDate")?.textContent || "";
-                  const pubMs = pubRaw ? Date.parse(pubRaw) : Date.now();
-                  const validMs = Number.isFinite(pubMs) ? pubMs : 0;
-                  const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
-                  const mediaEl = item.querySelector("thumbnail, content, enclosure");
-                  const image = mediaEl?.getAttribute("url") || "";
-                  results.push({
-                    id: guid, cluster, topic, source, origin: "RSS", title, summary,
-                    contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
-                    url: link,
-                    publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
-                    pubMs: validMs,
-                    image: /^https?:\/\//i.test(image) ? image : "",
-                    imageAlt: title
-                  });
-                }
+              const parsed = parseXmlFeed(xmlText, source, topic);
+              if (parsed.items.length) {
+                results.push(...parsed.items);
                 feedSucceeded = true;
+              } else {
+                lastErr = `ao:${parsed.error}`;
               }
             }
-          } catch {}
+          } catch (e) {
+            lastErr = `ao:${e?.name || "err"}`;
+          }
+        }
+
+        // 3. Fallback B: corsproxy.io raw XML
+        if (!feedSucceeded) {
+          try {
+            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(rssUrl)}`;
+            const res = await fetch(proxyUrl, { cache: "no-store" });
+            if (!res.ok) {
+              lastErr = `cp:${res.status}`;
+            } else {
+              const xmlText = await res.text();
+              const parsed = parseXmlFeed(xmlText, source, topic);
+              if (parsed.items.length) {
+                results.push(...parsed.items);
+                feedSucceeded = true;
+              } else {
+                lastErr = `cp:${parsed.error}`;
+              }
+            }
+          } catch (e) {
+            lastErr = `cp:${e?.name || "err"}`;
+          }
         }
 
         if (feedSucceeded) {
           okFeeds++;
         } else {
           failedFeeds++;
-          failedSources.push(source);
+          failedSources.push(`${source} (${lastErr || "fail"})`);
         }
       }));
 
@@ -1205,6 +1294,7 @@
         failedSources
       };
     }
+
 
     async function fetchXPosts() {
       try {
