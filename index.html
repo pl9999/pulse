@@ -420,6 +420,7 @@
 
     .toast {
       position: fixed; bottom: 18px; right: 18px;
+      max-width: calc(100vw - 36px); white-space: normal; text-align: left;
       background: var(--accent); color: var(--accent-text);
       padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
       z-index: 90; opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
@@ -569,8 +570,8 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const BUILD_VERSION = "v4.17.0";
-    const BUILD_DATE = "2026-12-31";
+    const BUILD_VERSION = "v4.17.1";
+    const BUILD_DATE = "2027-01-02";
     const STORAGE_KEY = "pulse_state_v4";
     const POSTS_CACHE_KEY = "pulse_posts_cache_v1";
     const SYNC_CFG_KEY = "pulse_sync_v1";
@@ -677,6 +678,102 @@
       "America/New_York", "America/Chicago", "America/Los_Angeles",
       "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"
     ];
+
+    let faviconBaseImg = null;
+    let xPostsUnavailable = false;
+
+    function loadFaviconBaseImage() {
+      if (faviconBaseImg) return Promise.resolve(faviconBaseImg);
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230f172a'/><path d='M10 34h10l6-16 10 32 7-18h11' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => { faviconBaseImg = img; resolve(img); };
+        img.onerror = () => resolve(null);
+        img.src = `data:image/svg+xml,${svg}`;
+      });
+    }
+
+    async function updateFaviconBadge(unreadCount) {
+      const link = document.querySelector('link[rel="icon"]');
+      if (!link) return;
+      const baseImg = await loadFaviconBaseImage();
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (baseImg) {
+        ctx.drawImage(baseImg, 0, 0, 64, 64);
+      } else {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, 64, 64);
+      }
+
+      if (unreadCount > 0) {
+        const label = unreadCount > 99 ? "99+" : String(unreadCount);
+        const radius = label.length > 2 ? 18 : 15;
+        const cx = 64 - radius;
+        const cy = radius;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#ef4444";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 ${label.length > 2 ? 15 : 19}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, cx, cy + 0.5);
+      }
+
+      link.href = canvas.toDataURL("image/png");
+    }
+
+    async function updateAppBadges(unreadCount) {
+      const count = Math.max(0, Number(unreadCount) || 0);
+      document.title = count > 0 ? `(${count}) Pulse — Curated Timeline` : "Pulse — Curated Timeline";
+      await updateFaviconBadge(count);
+
+      try {
+        if (typeof navigator.setAppBadge === "function") {
+          if (count > 0) await navigator.setAppBadge(count);
+          else if (typeof navigator.clearAppBadge === "function") await navigator.clearAppBadge();
+        }
+      } catch {}
+    }
+
+    async function enableIosBadgePermission() {
+      const standalone =
+        window.matchMedia?.("(display-mode: standalone)").matches ||
+        Boolean(navigator.standalone);
+      const hasBadgeApi = typeof navigator.setAppBadge === "function";
+      const hasNotif = "Notification" in window;
+
+      if (!hasNotif) {
+        return `no-notif badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}`;
+      }
+
+      let perm = Notification.permission;
+      if (perm === "default") {
+        perm = await Notification.requestPermission();
+      }
+
+      const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
+      let badgeErr = "";
+      if (hasBadgeApi && unread > 0) {
+        try {
+          await navigator.setAppBadge(unread);
+        } catch (e) {
+          badgeErr = e?.name || e?.message || "err";
+        }
+      }
+      return `perm=${perm} badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}${badgeErr ? ` err=${badgeErr}` : ""}`;
+    }
 
     function getActiveFeedSources() {
       return { ...FEED_SOURCES, ...(state?.feedUrls || {}) };
@@ -1105,7 +1202,7 @@
       return "";
     }
 
-      async function fetchLiveRssPosts() {
+    async function fetchLiveRssPosts() {
       const results = [];
       const entries = Object.entries(getActiveFeedSources());
       let okFeeds = 0;
@@ -1192,7 +1289,6 @@
         let feedSucceeded = false;
         let lastErr = "";
 
-        // 1. Primary: rss2json
         try {
           const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
           const res = await fetch(api, { cache: "no-store" });
@@ -1234,7 +1330,6 @@
           lastErr = `rss2json:${e?.name || "err"}`;
         }
 
-        // 2. Fallback A: allorigins.win raw XML
         if (!feedSucceeded) {
           try {
             const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
@@ -1256,7 +1351,6 @@
           }
         }
 
-        // 3. Fallback B: corsproxy.io raw XML
         if (!feedSucceeded) {
           try {
             const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(rssUrl)}`;
@@ -1295,10 +1389,14 @@
       };
     }
 
-
     async function fetchXPosts() {
+      if (xPostsUnavailable) return [];
       try {
         const res = await fetch("./x-posts.json", { cache: "no-store" });
+        if (res.status === 404) {
+          xPostsUnavailable = true;
+          return [];
+        }
         if (!res.ok) return [];
         const data = await res.json();
         if (!Array.isArray(data)) return [];
@@ -1911,7 +2009,7 @@
       return { visible };
     }
 
-       async function triggerRefresh(reason = "Manual") {
+    async function triggerRefresh(reason = "Manual") {
       if (isLoadingFeeds) return;
       isLoadingFeeds = true;
       updateCountdown();
@@ -1949,7 +2047,6 @@
 
       showToast(`${reason}: ${okFeeds}/${totalFeeds} RSS ok${failPart}, ${combined.length} items`);
     }
-
 
     function updateCountdown() {
       const el = document.getElementById("countdownLine");
@@ -2088,7 +2185,7 @@
       const allUnread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
       const selectedUnread = getDeduplicatedPosts(new Set(state.selectedTopics)).deduped.filter(p => !state.readIds.includes(p.id)).length;
       document.getElementById("countAll").textContent = allUnread;
-        updateAppBadges(allUnread);
+      updateAppBadges(allUnread);
       document.getElementById("countSelected").textContent = selectedUnread;
       document.getElementById("countStarred").textContent = (state.starredIds || []).length;
       document.getElementById("countMuted").textContent = state.hiddenIds.length + state.mutedSources.length + state.mutedKeywords.length;
@@ -2565,6 +2662,7 @@
             </div>
             <div class="row-form" style="margin-top:0;">
               <button class="btn primary" id="saveSyncBtn">Save &amp; Sync Now</button>
+              <button class="btn" id="pullSyncBtn" type="button">Pull Only</button>
               <button class="btn" id="enableBadgePermBtn" type="button">Enable iOS Badge</button>
               <span style="font-size:13.5px;color:var(--muted);">Status: ${escapeHtml(syncCfg.lastStatus)} · Last: ${escapeHtml(lastSyncLabel)}</span>
             </div>
@@ -2622,6 +2720,10 @@
         const incConfig = cfg.syncMode === "both" || cfg.syncMode === "settings";
         const incReads = cfg.syncMode === "both" || cfg.syncMode === "reads";
         await syncCloudState("pull", true, incConfig, incReads);
+      };
+      document.getElementById("enableBadgePermBtn").onclick = async () => {
+        const status = await enableIosBadgePermission();
+        showToast(`Badge permission: ${status}`);
       };
 
       document.getElementById("useGeoBtn").onclick = () => {
@@ -2817,206 +2919,6 @@
     render(true);
     syncCloudState("pull", false);
     triggerRefresh("Initial");
-
-    let faviconBaseImg = null;
-
-    function loadFaviconBaseImage() {
-      if (faviconBaseImg) return Promise.resolve(faviconBaseImg);
-      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230f172a'/><path d='M10 34h10l6-16 10 32 7-18h11' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
-      return new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => { faviconBaseImg = img; resolve(img); };
-        img.onerror = () => resolve(null);
-        img.src = `data:image/svg+xml,${svg}`;
-      });
-    }
-
-    async function updateFaviconBadge(unreadCount) {
-      const link = document.querySelector('link[rel="icon"]');
-      if (!link) return;
-      const baseImg = await loadFaviconBaseImage();
-      const canvas = document.createElement("canvas");
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      if (baseImg) {
-        ctx.drawImage(baseImg, 0, 0, 64, 64);
-      } else {
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(0, 0, 64, 64);
-      }
-
-      if (unreadCount > 0) {
-        const label = unreadCount > 99 ? "99+" : String(unreadCount);
-        const radius = label.length > 2 ? 18 : 15;
-        const cx = 64 - radius;
-        const cy = radius;
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#ef4444";
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `700 ${label.length > 2 ? 15 : 19}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, cx, cy + 0.5);
-      }
-
-      link.href = canvas.toDataURL("image/png");
-    }
-
-    async function updateAppBadges(unreadCount) {
-      const count = Math.max(0, Number(unreadCount) || 0);
-      document.title = count > 0 ? `(${count}) Pulse — Curated Timeline` : "Pulse — Curated Timeline";
-      await updateFaviconBadge(count);
-
-      try {
-        if (typeof navigator.setAppBadge === "function") {
-          if (count > 0) await navigator.setAppBadge(count);
-          else if (typeof navigator.clearAppBadge === "function") await navigator.clearAppBadge();
-        }
-      } catch {}
-    }
-
-    async function enableIosBadgePermission() {
-      if (!("Notification" in window)) return "unsupported";
-      if (Notification.permission === "granted") {
-        const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
-        await updateAppBadges(unread);
-        return "granted";
-      }
-      const result = await Notification.requestPermission();
-      if (result === "granted") {
-        const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
-        await updateAppBadges(unread);
-      }
-      return result;
-    }
-
-    document.getElementById("enableBadgePermBtn")?.addEventListener("click", async () => {
-  const status = await enableIosBadgePermission();
-  showToast(`Badge permission: ${status}`);
-});
-
-async function enableIosBadgePermission() {
-  const standalone =
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    Boolean(navigator.standalone);
-  const hasBadgeApi = typeof navigator.setAppBadge === "function";
-  const hasNotif = "Notification" in window;
-
-  if (!hasNotif) {
-    return `no-notif badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}`;
-  }
-
-  let perm = Notification.permission;
-  if (perm === "default") {
-    perm = await Notification.requestPermission();
-  }
-
-  const unread = getDeduplicatedPosts(null).deduped.filter(p => !state.readIds.includes(p.id)).length;
-  let badgeErr = "";
-  if (hasBadgeApi && unread > 0) {
-    try {
-      await navigator.setAppBadge(unread);
-    } catch (e) {
-      badgeErr = e?.name || e?.message || "err";
-    }
-  }
-  return `perm=${perm} badgeApi=${hasBadgeApi ? "yes" : "no"} standalone=${standalone ? "yes" : "no"}${badgeErr ? ` err=${badgeErr}` : ""}`;
-}
-
-    async function fetchLiveRssPosts() {
-      const results = [];
-      const entries = Object.entries(getActiveFeedSources());
-      let failedFeeds = 0;
-
-      await Promise.all(entries.map(async ([source, rssUrl]) => {
-        if (!/^https?:\/\//i.test(rssUrl)) return;
-        const topic = Object.keys(state.topics).find(t => state.topics[t].includes(source)) || "News";
-
-        try {
-          const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-          const res = await fetch(api, { cache: "no-store" });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.status === "ok" && Array.isArray(data.items) && data.items.length) {
-              for (const item of data.items.slice(0, 12)) {
-                const title = (item.title || "").trim();
-                if (!title) continue;
-                const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
-                const rawContent = item.content || item.description || "";
-                const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-                const pubMs = item.pubDate ? Date.parse(item.pubDate) : Date.now();
-                const validMs = Number.isFinite(pubMs) ? pubMs : 0;
-                results.push({
-                  id: item.guid || item.link || `${source}-${title}`,
-                  cluster, topic, source, origin: "RSS", title, summary,
-                  contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
-                  url: item.link || "#",
-                  publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
-                  pubMs: validMs,
-                  image: extractImageFromItem(item),
-                  imageAlt: title
-                });
-              }
-              return;
-            }
-          }
-        } catch {}
-
-        // Fallback: fetch raw XML via proxy and parse <item>
-        try {
-          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
-          const res = await fetch(proxyUrl, { cache: "no-store" });
-          if (!res.ok) { failedFeeds++; return; }
-          const xmlText = await res.text();
-          const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-          const items = Array.from(doc.querySelectorAll("item"));
-          if (!items.length) { failedFeeds++; return; }
-
-          for (const item of items.slice(0, 12)) {
-            const title = (item.querySelector("title")?.textContent || "").trim();
-            if (!title) continue;
-            const link = (item.querySelector("link")?.textContent || "#").trim();
-            const guid = (item.querySelector("guid")?.textContent || link || `${source}-${title}`).trim();
-            const rawContent = item.querySelector("encoded")?.textContent || item.querySelector("description")?.textContent || "";
-            const summary = rawContent.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-            const pubRaw = item.querySelector("pubDate")?.textContent || "";
-            const pubMs = pubRaw ? Date.parse(pubRaw) : Date.now();
-            const validMs = Number.isFinite(pubMs) ? pubMs : 0;
-            const cluster = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).join("-");
-            const mediaEl = item.querySelector("thumbnail, content, enclosure");
-            const image = mediaEl?.getAttribute("url") || "";
-            results.push({
-              id: guid, cluster, topic, source, origin: "RSS", title, summary,
-              contentHtml: rawContent ? sanitizeHtml(rawContent) : `<p>${escapeHtml(summary)}</p>`,
-              url: link,
-              publishedLabel: formatPublishedDateTime(validMs, state.settings.timezone),
-              pubMs: validMs,
-              image: /^https?:\/\//i.test(image) ? image : "",
-              imageAlt: title
-            });
-          }
-        } catch {
-          failedFeeds++;
-        }
-      }));
-
-      if (failedFeeds > 0 && results.length === 0) {
-        showToast(`RSS fetch failed (${failedFeeds} feeds)`);
-      }
-      return results;
-    }
-    
-    
   </script>
 </body>
 </html>
