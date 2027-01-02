@@ -1705,7 +1705,7 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 3000);
     }
 
     function openInIncognitoAttempt(url, postId) {
